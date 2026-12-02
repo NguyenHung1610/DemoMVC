@@ -1,0 +1,40 @@
+@model IReadOnlyList<DemoMVC.Models.Administration.UserRoleListItemViewModel>
+
+@{
+    ViewData["Title"] = "Gán Role cho người dùng";
+}
+
+<h1 class="h3 mb-3">Gán Role cho người dùng</h1>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<table class="table table-striped align-middle">
+    <thead>
+        <tr>
+            <th>Tài khoản</th>
+            <th>Email</th>
+            <th>Role hiện tại</th>
+            <th></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var user in Model)
+        {
+            <tr>
+                <td>@user.UserName</td>
+                <td>@user.Email</td>
+                <td>@(user.Roles.Count == 0 ? "Chưa có Role" : string.Join(", ", user.Roles))</td>
+                <td class="text-end">
+                    <a asp-action="Edit" asp-route-id="@user.UserId" class="btn btn-sm btn-outline-primary">Gán Role</a>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

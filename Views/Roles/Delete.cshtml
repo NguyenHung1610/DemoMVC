@@ -1,0 +1,20 @@
+@model DemoMVC.Models.Administration.RoleListItemViewModel
+
+@{
+    ViewData["Title"] = "Xóa Role";
+    var userCount = (int)(ViewData["UserCount"] ?? 0);
+}
+
+<h1 class="h3">Xóa Role</h1>
+<div class="alert alert-warning">
+    Bạn có chắc muốn xóa Role <strong>@Model.Name</strong>?
+    @if (userCount > 0)
+    {
+        <div>Role đang được gán cho @userCount tài khoản và không thể xóa.</div>
+    }
+</div>
+<form asp-action="Delete" method="post">
+    <input type="hidden" name="id" value="@Model.Id" />
+    <button type="submit" class="btn btn-danger" disabled="@(userCount > 0)">Xóa</button>
+    <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+</form>

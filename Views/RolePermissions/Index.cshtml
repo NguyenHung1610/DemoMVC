@@ -1,0 +1,92 @@
+@model DemoMVC.Models.Administration.RolePermissionsViewModel
+
+@{
+    ViewData["Title"] = "Phân quyền theo Role";
+}
+
+<h1 class="h3 mb-3">Phân quyền theo Role</h1>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success">@successMessage</div>
+}
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<form asp-action="Index" method="get" class="row g-2 align-items-end mb-4">
+    <div class="col-auto">
+        <label for="roleId" class="form-label">Role</label>
+        <select id="roleId" name="roleId" class="form-select">
+            @foreach (var role in Model.Roles)
+            {
+                <option value="@role.Id"
+                        selected="@(role.IsSelected ? "selected" : null)">
+                    @role.Name
+                </option>
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-primary">Xem quyền</button>
+    </div>
+</form>
+
+@if (string.IsNullOrEmpty(Model.RoleId))
+{
+    <div class="alert alert-info">Tạo Role trước khi cấu hình quyền.</div>
+}
+else
+{
+    <h2 class="h5">Quyền của Role: @Model.RoleName</h2>
+    @if (Model.IsSystemRole)
+    {
+        <div class="alert alert-info">
+            Role Admin có toàn quyền và được đồng bộ tự động. Danh sách dưới đây chỉ để xem.
+        </div>
+    }
+    <form asp-action="Save" method="post">
+        <input asp-for="RoleId" type="hidden" />
+        @if (Model.Actions.Count == 0)
+        {
+            <p>Không tìm thấy action cần phân quyền.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle">
+                    <thead>
+                        <tr>
+                            <th>Controller</th>
+                            <th>Action</th>
+                            <th class="text-center">Cho phép</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var action in Model.Actions)
+                        {
+                            <tr>
+                                <td>@action.ControllerName</td>
+                                <td>@action.ActionName</td>
+                                <td class="text-center">
+                                    <input type="checkbox"
+                                           class="form-check-input"
+                                           name="SelectedActionKeys"
+                                           value="@action.ActionKey"
+                                           checked="@action.IsGranted"
+                                           disabled="@Model.IsSystemRole"
+                                           aria-label="Cho phép @action.ActionKey" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        @if (!Model.IsSystemRole && Model.Actions.Count > 0)
+        {
+            <button type="submit" class="btn btn-primary">Lưu phân quyền</button>
+        }
+    </form>
+}

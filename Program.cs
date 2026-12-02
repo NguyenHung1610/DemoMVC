@@ -28,11 +28,27 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
-    options.AccessDeniedPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+    options.Events.OnRedirectToLogin = context =>
+        RedirectOrRespondAsync(
+            context.HttpContext,
+            context.RedirectUri,
+            StatusCodes.Status401Unauthorized,
+            "Vui lòng đăng nhập để tiếp tục.");
+    options.Events.OnRedirectToAccessDenied = context =>
+        RedirectOrRespondAsync(
+            context.HttpContext,
+            context.RedirectUri,
+            StatusCodes.Status403Forbidden,
+            "Bạn không có quyền thực hiện thao tác này.");
 });
 builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
 builder.Services.AddTransient<IStudentEmailSender, SmtpStudentEmailSender>();
 builder.Services.AddScoped<ExcelImportService>();
+builder.Services.AddSingleton<MvcActionCatalogService>();
+builder.Services.AddScoped<RolePermissionService>();
+builder.Services.AddScoped<RolePermissionSeeder>();
+builder.Services.AddScoped<DynamicAuthorizationMiddleware>();
 
 var app = builder.Build();
 
@@ -49,6 +65,7 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<DynamicAuthorizationMiddleware>();
 
 app.MapStaticAssets();
 
@@ -69,35 +86,8 @@ static async Task InitializeIdentityAsync(WebApplication app)
     await context.Database.MigrateAsync();
 
     var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-    var email = configuration["StudentIdentity:DefaultAdmin:Email"] ?? "admin@student.local";
-    var password = configuration["StudentIdentity:DefaultAdmin:Password"];
-    if (string.IsNullOrWhiteSpace(password))
-    {
-        app.Logger.LogWarning(
-            "Default Student admin was not seeded. Set StudentIdentity:DefaultAdmin:Password using User Secrets or an environment variable.");
-        return;
-    }
-
-    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-    if (await userManager.FindByEmailAsync(email) is not null)
-    {
-        return;
-    }
-
-    var admin = new ApplicationUser
-    {
-        UserName = email,
-        Email = email,
-        EmailConfirmed = true
-    };
-    var result = await userManager.CreateAsync(admin, password);
-    if (!result.Succeeded)
-    {
-        var errors = string.Join("; ", result.Errors.Select(error => error.Description));
-        throw new InvalidOperationException($"Could not create the default Student admin: {errors}");
-    }
-
-    app.Logger.LogInformation("Created the default Student admin account {Email}.", email);
+    var seeder = scope.ServiceProvider.GetRequiredService<RolePermissionSeeder>();
+    await seeder.SeedAsync(configuration);
 }
 
 static async Task EnsureLegacyDatabaseExistsAsync(WebApplication app)
@@ -105,4 +95,27 @@ static async Task EnsureLegacyDatabaseExistsAsync(WebApplication app)
     await using var scope = app.Services.CreateAsyncScope();
     var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await context.Database.EnsureCreatedAsync();
+}
+
+static Task RedirectOrRespondAsync(
+    HttpContext context,
+    string redirectUri,
+    int statusCode,
+    string message)
+{
+    var isAjaxOrJson = string.Equals(
+                           context.Request.Headers["X-Requested-With"],
+                           "XMLHttpRequest",
+                           StringComparison.OrdinalIgnoreCase) ||
+                       context.Request.Headers.Accept.Any(value =>
+                           value?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true);
+
+    if (isAjaxOrJson)
+    {
+        context.Response.StatusCode = statusCode;
+        return context.Response.WriteAsJsonAsync(new { message });
+    }
+
+    context.Response.Redirect(redirectUri);
+    return Task.CompletedTask;
 }
