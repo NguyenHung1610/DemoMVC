@@ -2,91 +2,341 @@
 
 @{
     ViewData["Title"] = "Phân quyền theo Role";
+    var totalActions = Model.Actions.Count;
+    var initialGranted = Model.Actions.Count(a => a.IsGranted);
+
+    string GetOperationBadgeClass(PermissionOperationType type) => type switch
+    {
+        PermissionOperationType.View => "text-bg-secondary",
+        PermissionOperationType.Create => "text-bg-success",
+        PermissionOperationType.Edit => "text-bg-primary",
+        PermissionOperationType.Delete => "text-bg-danger",
+        PermissionOperationType.ImportExport => "text-bg-warning",
+        _ => "text-bg-dark"
+    };
 }
 
-<h1 class="h3 mb-3">Phân quyền theo Role</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Phân quyền động theo Role & Action</h1>
+        <p class="text-muted mb-0">Cấu hình chi tiết quyền thực thi từng Action trên tất cả Controller cho từng Role</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Roles" asp-action="Index" asp-permission="Roles.Index" class="btn btn-outline-secondary">
+            Quản lý Role
+        </a>
+        <a asp-controller="UserRoles" asp-action="Index" asp-permission="UserRoles.Index" class="btn btn-outline-primary">
+            Gán Role người dùng
+        </a>
+    </div>
+</div>
 
 @if (TempData["SuccessMessage"] is string successMessage)
 {
-    <div class="alert alert-success">@successMessage</div>
+    <div class="alert alert-success alert-dismissible fade show" role="status">
+        @successMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
 }
 @if (TempData["ErrorMessage"] is string errorMessage)
 {
-    <div class="alert alert-danger">@errorMessage</div>
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
 }
 
-<form asp-action="Index" method="get" class="row g-2 align-items-end mb-4">
-    <div class="col-auto">
-        <label for="roleId" class="form-label">Role</label>
-        <select id="roleId" name="roleId" class="form-select">
-            @foreach (var role in Model.Roles)
-            {
-                <option value="@role.Id"
-                        selected="@(role.IsSelected ? "selected" : null)">
-                    @role.Name
-                </option>
-            }
-        </select>
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form asp-action="Index" method="get" class="row g-3 align-items-end">
+            <div class="col-md-6 col-lg-5">
+                <label for="roleId" class="form-label fw-semibold">Chọn Role cần cấu hình quyền</label>
+                <select id="roleId" name="roleId" class="form-select" onchange="this.form.submit()">
+                    @foreach (var role in Model.Roles)
+                    {
+                        <option value="@role.Id"
+                                selected="@(role.IsSelected ? "selected" : null)">
+                            @role.Name — @(role.IsSystemRole ? $"Toàn quyền ({totalActions}/{totalActions})" : $"{role.PermissionCount}/{totalActions} quyền") (@role.UserCount user)
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-auto">
+                <button type="submit" class="btn btn-outline-primary">Tải cấu hình</button>
+            </div>
+            <div class="col-md ms-md-auto">
+                <label for="permission-search" class="form-label fw-semibold">Tìm nhanh quyền / Action</label>
+                <input id="permission-search"
+                       type="search"
+                       class="form-control"
+                       placeholder="Gõ tên Controller, Action hoặc mô tả tiếng Việt..." />
+            </div>
+        </form>
     </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-outline-primary">Xem quyền</button>
-    </div>
-</form>
+</div>
 
 @if (string.IsNullOrEmpty(Model.RoleId))
 {
-    <div class="alert alert-info">Tạo Role trước khi cấu hình quyền.</div>
+    <div class="alert alert-info">
+        Chưa có Role nào để cấu hình. Vui lòng <a asp-controller="Roles" asp-action="Create" class="alert-link">tạo Role mới</a> trước.
+    </div>
 }
 else
 {
-    <h2 class="h5">Quyền của Role: @Model.RoleName</h2>
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="h5 mb-0">Role: <span class="text-primary">@Model.RoleName</span></h2>
+                    @if (Model.IsSystemRole)
+                    {
+                        <span class="badge text-bg-danger">Hệ thống mặc định</span>
+                    }
+                    <span class="badge text-bg-secondary">@Model.AssignedUserCount tài khoản đang gán</span>
+                </div>
+                <div class="small text-muted mt-1">@Model.RoleDescription</div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge text-bg-primary fs-6" id="selected-permission-counter">
+                    Đã chọn: @initialGranted / @totalActions quyền
+                </span>
+                @if (!Model.IsSystemRole && totalActions > 0)
+                {
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Thao tác chọn nhanh toàn cục">
+                        <button type="button" class="btn btn-outline-primary" id="btn-check-all">
+                            Chọn tất cả
+                        </button>
+                        <button type="button" class="btn btn-outline-info" id="btn-check-view-only">
+                            Chỉ quyền Xem
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="btn-uncheck-all">
+                            Bỏ chọn tất cả
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
     @if (Model.IsSystemRole)
     {
-        <div class="alert alert-info">
-            Role Admin có toàn quyền và được đồng bộ tự động. Danh sách dưới đây chỉ để xem.
+        <div class="alert alert-info" role="status">
+            Role <strong>@Model.RoleName</strong> là Role quản trị hệ thống, được tự động đồng bộ 100% quyền cho mọi Controller/Action và không cần chỉnh sửa thủ công.
         </div>
     }
-    <form asp-action="Save" method="post">
+
+    <form asp-action="Save" method="post" id="role-permissions-form">
         <input asp-for="RoleId" type="hidden" />
-        @if (Model.Actions.Count == 0)
+
+        @if (Model.ControllerGroups.Count == 0)
         {
-            <p>Không tìm thấy action cần phân quyền.</p>
+            <div class="alert alert-warning">Không tìm thấy Action cần bảo vệ nào trong ứng dụng.</div>
         }
         else
         {
-            <div class="table-responsive">
-                <table class="table table-sm table-striped align-middle">
-                    <thead>
-                        <tr>
-                            <th>Controller</th>
-                            <th>Action</th>
-                            <th class="text-center">Cho phép</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var action in Model.Actions)
-                        {
-                            <tr>
-                                <td>@action.ControllerName</td>
-                                <td>@action.ActionName</td>
-                                <td class="text-center">
-                                    <input type="checkbox"
-                                           class="form-check-input"
-                                           name="SelectedActionKeys"
-                                           value="@action.ActionKey"
-                                           checked="@action.IsGranted"
-                                           disabled="@Model.IsSystemRole"
-                                           aria-label="Cho phép @action.ActionKey" />
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+            <div class="row g-4 mb-4">
+                @foreach (var group in Model.ControllerGroups)
+                {
+                    var groupToggleId = $"group-toggle-{group.ControllerName}";
+                    <div class="col-12 js-controller-card" data-controller="@group.ControllerName">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-header bg-light py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="d-flex align-items-center gap-2">
+                                    @if (!Model.IsSystemRole)
+                                    {
+                                        <input type="checkbox"
+                                               class="form-check-input mt-0 js-group-toggle"
+                                               id="@groupToggleId"
+                                               data-controller="@group.ControllerName"
+                                               checked="@(group.GrantedCount == group.TotalCount && group.TotalCount > 0)" />
+                                    }
+                                    <label class="fw-bold mb-0" for="@groupToggleId">
+                                        @group.ControllerDisplayName
+                                    </label>
+                                    <code class="ms-1">@(group.ControllerName)Controller</code>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge text-bg-secondary js-group-counter" data-controller="@group.ControllerName">
+                                        @group.GrantedCount / @group.TotalCount quyền
+                                    </span>
+                                    @if (!Model.IsSystemRole)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary py-0 px-2 js-group-select-all"
+                                                data-controller="@group.ControllerName">
+                                            Chọn nhóm
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary py-0 px-2 js-group-clear-all"
+                                                data-controller="@group.ControllerName">
+                                            Bỏ nhóm
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width: 60px;" class="text-center">Cấp</th>
+                                            <th>Mô tả chức năng</th>
+                                            <th style="width: 140px;">Loại thao tác</th>
+                                            <th style="width: 120px;">HTTP</th>
+                                            <th style="width: 240px;">Mã quyền (ActionKey)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var action in group.Actions)
+                                        {
+                                            var checkId = $"perm-{action.ActionKey.Replace('.', '-')}";
+                                            <tr class="js-permission-row"
+                                                data-search-text="@($"{group.ControllerName} {group.ControllerDisplayName} {action.ActionName} {action.DisplayName} {action.ActionKey} {action.OperationLabel}".ToLowerInvariant())">
+                                                <td class="text-center">
+                                                    <input type="checkbox"
+                                                           id="@checkId"
+                                                           class="form-check-input js-permission-checkbox"
+                                                           name="SelectedActionKeys"
+                                                           value="@action.ActionKey"
+                                                           data-controller="@group.ControllerName"
+                                                           data-operation="@action.OperationType"
+                                                           checked="@action.IsGranted"
+                                                           disabled="@Model.IsSystemRole"
+                                                           aria-label="Cho phép @action.ActionKey" />
+                                                </td>
+                                                <td>
+                                                    <label for="@checkId" class="form-check-label fw-medium d-block cursor-pointer">
+                                                        @action.DisplayName
+                                                    </label>
+                                                </td>
+                                                <td>
+                                                    <span class="badge @GetOperationBadgeClass(action.OperationType)">
+                                                        @action.OperationLabel
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <span class="badge text-bg-light border text-dark font-monospace">
+                                                        @action.HttpMethods
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <code>@action.ActionKey</code>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                }
             </div>
-        }
-        @if (!Model.IsSystemRole && Model.Actions.Count > 0)
-        {
-            <button type="submit" class="btn btn-primary">Lưu phân quyền</button>
+
+            @if (!Model.IsSystemRole)
+            {
+                <div class="card border-0 shadow-sm sticky-bottom bg-white">
+                    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                        <span class="text-muted small">
+                            Mọi thay đổi sẽ có hiệu lực ngay lập tức ở request kế tiếp (cache quyền tự động được làm mới).
+                        </span>
+                        <div class="d-flex gap-2">
+                            <a asp-action="Index" asp-route-roleId="@Model.RoleId" class="btn btn-outline-secondary">
+                                Hoàn tác thay đổi chưa lưu
+                            </a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                Lưu phân quyền cho @Model.RoleName
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
         }
     </form>
+}
+
+@section Scripts {
+    <script>
+        $(function () {
+            const totalActions = @totalActions;
+
+            function refreshCounters() {
+                const totalChecked = $(".js-permission-checkbox:checked").length;
+                $("#selected-permission-counter").text("Đã chọn: " + totalChecked + " / " + totalActions + " quyền");
+
+                $(".js-controller-card").each(function () {
+                    const controller = $(this).data("controller");
+                    const groupBoxes = $('.js-permission-checkbox[data-controller="' + controller + '"]');
+                    const checkedCount = groupBoxes.filter(":checked").length;
+                    const groupTotal = groupBoxes.length;
+
+                    $('.js-group-counter[data-controller="' + controller + '"]')
+                        .text(checkedCount + " / " + groupTotal + " quyền");
+
+                    const toggle = $('.js-group-toggle[data-controller="' + controller + '"]')[0];
+                    if (toggle) {
+                        toggle.checked = groupTotal > 0 && checkedCount === groupTotal;
+                        toggle.indeterminate = checkedCount > 0 && checkedCount < groupTotal;
+                    }
+                });
+            }
+
+            $(document).on("change", ".js-permission-checkbox", refreshCounters);
+
+            $(document).on("change", ".js-group-toggle", function () {
+                const controller = $(this).data("controller");
+                const isChecked = $(this).prop("checked");
+                $('.js-permission-checkbox[data-controller="' + controller + '"]:not(:disabled)')
+                    .prop("checked", isChecked);
+                refreshCounters();
+            });
+
+            $(document).on("click", ".js-group-select-all", function () {
+                const controller = $(this).data("controller");
+                $('.js-permission-checkbox[data-controller="' + controller + '"]:not(:disabled)')
+                    .prop("checked", true);
+                refreshCounters();
+            });
+
+            $(document).on("click", ".js-group-clear-all", function () {
+                const controller = $(this).data("controller");
+                $('.js-permission-checkbox[data-controller="' + controller + '"]:not(:disabled)')
+                    .prop("checked", false);
+                refreshCounters();
+            });
+
+            $("#btn-check-all").on("click", function () {
+                $(".js-permission-checkbox:not(:disabled)").prop("checked", true);
+                refreshCounters();
+            });
+
+            $("#btn-uncheck-all").on("click", function () {
+                $(".js-permission-checkbox:not(:disabled)").prop("checked", false);
+                refreshCounters();
+            });
+
+            $("#btn-check-view-only").on("click", function () {
+                $(".js-permission-checkbox:not(:disabled)").each(function () {
+                    $(this).prop("checked", $(this).data("operation") === "View");
+                });
+                refreshCounters();
+            });
+
+            $("#permission-search").on("input", function () {
+                const keyword = ($(this).val() || "").toString().trim().toLowerCase();
+                $(".js-controller-card").each(function () {
+                    const card = $(this);
+                    let visibleRows = 0;
+                    card.find(".js-permission-row").each(function () {
+                        const row = $(this);
+                        const match = keyword.length === 0 || row.data("search-text").indexOf(keyword) !== -1;
+                        row.toggleClass("d-none", !match);
+                        if (match) visibleRows++;
+                    });
+                    card.toggleClass("d-none", visibleRows === 0);
+                });
+            });
+
+            refreshCounters();
+        });
+    </script>
 }

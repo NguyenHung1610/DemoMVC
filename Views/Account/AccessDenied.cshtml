@@ -1,9 +1,45 @@
 @{
     ViewData["Title"] = "Không có quyền truy cập";
+    var returnUrl = Context.Request.Query["ReturnUrl"].ToString();
 }
 
-<div class="alert alert-danger mt-3">
-    <h1 class="h4">Không có quyền truy cập</h1>
-    <p class="mb-0">Tài khoản của bạn chưa được cấp quyền cho trang hoặc thao tác này.</p>
+<div class="row justify-content-center py-4">
+    <div class="col-md-8 col-lg-6">
+        <div class="card border-danger shadow-sm">
+            <div class="card-header bg-danger text-white py-3">
+                <h1 class="h4 mb-0">403 — Không có quyền truy cập (Access Denied)</h1>
+            </div>
+            <div class="card-body p-4">
+                <p class="mb-3">
+                    Tài khoản
+                    <strong>@(User.Identity?.Name ?? "hiện tại")</strong>
+                    chưa được cấp quyền để truy cập trang hoặc thực hiện thao tác này.
+                </p>
+                @if (!string.IsNullOrWhiteSpace(returnUrl))
+                {
+                    <div class="alert alert-light border small mb-3">
+                        Đường dẫn bị chặn: <code>@returnUrl</code>
+                    </div>
+                }
+                <p class="text-muted small mb-4">
+                    Nếu bạn cần quyền truy cập chức năng này, vui lòng liên hệ Quản trị viên hệ thống để được gán Role hoặc bổ sung quyền tương ứng trong mục <strong>Phân quyền theo Role</strong>.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Về trang chủ</a>
+                    @if (User.Identity?.IsAuthenticated == true)
+                    {
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-outline-secondary">
+                                Đăng xuất / Đổi tài khoản
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-outline-primary">Đăng nhập</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
-<a asp-controller="Home" asp-action="Index" class="btn btn-outline-primary">Về trang chủ</a>

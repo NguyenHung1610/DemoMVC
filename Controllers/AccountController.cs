@@ -14,17 +14,20 @@ public sealed class AccountController : Controller
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly IStudentEmailSender _emailSender;
+    private readonly IWebHostEnvironment _environment;
     private readonly ILogger<AccountController> _logger;
 
     public AccountController(
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         IStudentEmailSender emailSender,
+        IWebHostEnvironment environment,
         ILogger<AccountController> logger)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _emailSender = emailSender;
+        _environment = environment;
         _logger = logger;
     }
 
@@ -65,7 +68,15 @@ public sealed class AccountController : Controller
         {
             _logger.LogError(exception, "Could not send confirmation email to {Email}.", user.Email);
             TempData["EmailDeliveryError"] =
-                "Tài khoản đã được tạo nhưng email xác thực chưa gửi được. Hãy kiểm tra cấu hình email hoặc thử gửi lại.";
+                "Tài khoản đã được tạo nhưng email xác thực chưa gửi được (chưa cấu hình SMTP).";
+            if (_environment.IsDevelopment())
+            {
+                var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+                TempData["DevConfirmationUrl"] = Url.Action(
+                    nameof(ConfirmEmail),
+                    "Account",
+                    new { userId = user.Id, code = token });
+            }
         }
 
         TempData["RegisterEmail"] = user.Email;
@@ -168,7 +179,7 @@ public sealed class AccountController : Controller
             return LocalRedirect(
                 Url.IsLocalUrl(input.ReturnUrl)
                     ? input.ReturnUrl!
-                    : Url.Action("Index", "Student")!);
+                    : Url.Action("Index", "Home")!);
         }
 
         if (result.IsLockedOut)
@@ -202,7 +213,7 @@ public sealed class AccountController : Controller
     public async Task<IActionResult> Logout()
     {
         await _signInManager.SignOutAsync();
-        return RedirectToAction("Index", "Student");
+        return RedirectToAction("Index", "Home");
     }
 
     [HttpGet]

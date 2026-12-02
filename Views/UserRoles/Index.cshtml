@@ -1,40 +1,167 @@
-@model IReadOnlyList<DemoMVC.Models.Administration.UserRoleListItemViewModel>
+@model DemoMVC.Models.Administration.UserRolesIndexViewModel
 
 @{
     ViewData["Title"] = "Gán Role cho người dùng";
 }
 
-<h1 class="h3 mb-3">Gán Role cho người dùng</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Gán Role cho người dùng</h1>
+        <p class="text-muted mb-0">Quản lý danh sách tài khoản, trạng thái xác thực và gán/gỡ nhiều Role cùng lúc</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Roles" asp-action="Index" asp-permission="Roles.Index" class="btn btn-outline-secondary">
+            Quản lý Role
+        </a>
+        <a asp-controller="RolePermissions" asp-action="Index" asp-permission="RolePermissions.Index" class="btn btn-outline-primary">
+            Ma trận Phân quyền
+        </a>
+    </div>
+</div>
 
 @if (TempData["SuccessMessage"] is string successMessage)
 {
-    <div class="alert alert-success">@successMessage</div>
+    <div class="alert alert-success alert-dismissible fade show" role="status">
+        @successMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
 }
 @if (TempData["ErrorMessage"] is string errorMessage)
 {
-    <div class="alert alert-danger">@errorMessage</div>
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
 }
 
-<table class="table table-striped align-middle">
-    <thead>
-        <tr>
-            <th>Tài khoản</th>
-            <th>Email</th>
-            <th>Role hiện tại</th>
-            <th></th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var user in Model)
-        {
-            <tr>
-                <td>@user.UserName</td>
-                <td>@user.Email</td>
-                <td>@(user.Roles.Count == 0 ? "Chưa có Role" : string.Join(", ", user.Roles))</td>
-                <td class="text-end">
-                    <a asp-action="Edit" asp-route-id="@user.UserId" class="btn btn-sm btn-outline-primary">Gán Role</a>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+<form asp-action="Index" method="get" class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label for="user-search" class="form-label">Tìm kiếm tài khoản</label>
+                <input id="user-search"
+                       name="search"
+                       value="@Model.SearchTerm"
+                       class="form-control"
+                       placeholder="Nhập Email hoặc UserName..." />
+            </div>
+            <div class="col-md-4">
+                <label for="role-filter" class="form-label">Lọc theo Role</label>
+                <select id="role-filter" name="roleFilter" class="form-select" onchange="this.form.submit()">
+                    <option value="">-- Tất cả tài khoản --</option>
+                    <option value="__NONE__" selected="@(Model.RoleFilter == "__NONE__" ? "selected" : null)">
+                        Chưa gán Role nào
+                    </option>
+                    @foreach (var roleName in Model.AvailableRoles)
+                    {
+                        <option value="@roleName"
+                                selected="@(string.Equals(Model.RoleFilter, roleName, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">
+                            Role: @roleName
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Lọc</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Xóa lọc</a>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Tài khoản (UserName)</th>
+                    <th>Email</th>
+                    <th class="text-center">Trạng thái</th>
+                    <th>Role hiện tại</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Users.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted">
+                            Không tìm thấy tài khoản người dùng phù hợp.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var user in Model.Users)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">
+                                    @(user.UserName ?? "(Không có tên)")
+                                    @if (user.IsCurrentUser)
+                                    {
+                                        <span class="badge text-bg-primary ms-1">Bạn</span>
+                                    }
+                                </div>
+                                <div class="small text-muted font-monospace">@user.UserId</div>
+                            </td>
+                            <td>@(user.Email ?? "-")</td>
+                            <td class="text-center">
+                                @if (user.EmailConfirmed)
+                                {
+                                    <span class="badge text-bg-success">Đã xác thực</span>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-warning">Chưa xác thực Email</span>
+                                }
+                                @if (user.IsLockedOut)
+                                {
+                                    <span class="badge text-bg-danger ms-1">Đang tạm khóa</span>
+                                }
+                            </td>
+                            <td>
+                                @if (user.Roles.Count == 0)
+                                {
+                                    <span class="badge text-bg-light border text-muted">Chưa gán Role</span>
+                                }
+                                else
+                                {
+                                    <div class="d-flex flex-wrap gap-1">
+                                        @foreach (var roleName in user.Roles)
+                                        {
+                                            var badgeClass = SystemRoles.IsSystemRole(roleName)
+                                                ? "text-bg-danger"
+                                                : "text-bg-info";
+                                            <span class="badge @badgeClass">@roleName</span>
+                                        }
+                                    </div>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                @if (!user.EmailConfirmed)
+                                {
+                                    <form asp-action="ConfirmEmail"
+                                          method="post"
+                                          class="d-inline"
+                                          asp-permission="UserRoles.ConfirmEmail">
+                                        <input type="hidden" name="userId" value="@user.UserId" />
+                                        <button type="submit" class="btn btn-sm btn-outline-success">
+                                            Xác thực Email
+                                        </button>
+                                    </form>
+                                }
+                                <a asp-action="Edit"
+                                   asp-route-id="@user.UserId"
+                                   asp-permission="UserRoles.Edit"
+                                   class="btn btn-sm btn-primary">
+                                    Gán / Cập nhật Role
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

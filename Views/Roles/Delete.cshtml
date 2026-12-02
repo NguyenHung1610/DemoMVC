@@ -2,19 +2,75 @@
 
 @{
     ViewData["Title"] = "Xóa Role";
-    var userCount = (int)(ViewData["UserCount"] ?? 0);
+    var hasUsers = Model.UserCount > 0;
+    var hasPermissions = Model.PermissionCount > 0;
 }
 
-<h1 class="h3">Xóa Role</h1>
-<div class="alert alert-warning">
-    Bạn có chắc muốn xóa Role <strong>@Model.Name</strong>?
-    @if (userCount > 0)
-    {
-        <div>Role đang được gán cho @userCount tài khoản và không thể xóa.</div>
-    }
+<div class="row justify-content-center py-3">
+    <div class="col-md-8 col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h1 class="h4 mb-0 text-danger">Xác nhận xóa Role</h1>
+            </div>
+            <div class="card-body p-4">
+                @if (TempData["ErrorMessage"] is string errorMessage)
+                {
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        @errorMessage
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                    </div>
+                }
+
+                <p class="mb-3">
+                    Bạn đang yêu cầu xóa Role: <strong class="fs-5">@Model.Name</strong>
+                    <span class="text-muted small">(@Model.Description)</span>
+                </p>
+
+                @if (hasUsers)
+                {
+                    <div class="alert alert-danger" role="alert">
+                        <div class="fw-semibold mb-1">
+                            Không thể xóa Role này vì đang có @Model.UserCount tài khoản người dùng được gán!
+                        </div>
+                        @if (Model.SampleUsers.Count > 0)
+                        {
+                            <div class="small mb-2">
+                                Tài khoản tiêu biểu: <strong>@string.Join(", ", Model.SampleUsers)</strong>@(Model.UserCount > Model.SampleUsers.Count ? ", ..." : "")
+                            </div>
+                        }
+                        <div class="small">
+                            Vui lòng vào mục
+                            <a asp-controller="UserRoles" asp-action="Index" asp-route-roleFilter="@Model.Name" class="alert-link">
+                                Gán Role cho người dùng
+                            </a>
+                            để gỡ Role <strong>@Model.Name</strong> khỏi các tài khoản trước khi xóa.
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-warning" role="alert">
+                        Bạn có chắc chắn muốn xóa vĩnh viễn Role <strong>@Model.Name</strong> khỏi hệ thống? Thao tác này không thể hoàn tác.
+                    </div>
+                }
+
+                @if (hasPermissions)
+                {
+                    <div class="alert alert-info" role="status">
+                        <strong>Cảnh báo cấu hình quyền:</strong> Role này hiện đang được cấp
+                        <strong>@Model.PermissionCount / @Model.TotalCatalogActions</strong> quyền truy cập Action.
+                        Khi xóa Role, toàn bộ cấu hình phân quyền của Role này cũng sẽ bị xóa theo.
+                    </div>
+                }
+
+                <form asp-action="Delete" method="post" class="d-flex flex-wrap gap-2 mt-3">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-danger" disabled="@hasUsers">
+                        Xác nhận xóa Role
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Quay lại danh sách</a>
+                </form>
+            </div>
+        </div>
+    </div>
 </div>
-<form asp-action="Delete" method="post">
-    <input type="hidden" name="id" value="@Model.Id" />
-    <button type="submit" class="btn btn-danger" disabled="@(userCount > 0)">Xóa</button>
-    <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
-</form>

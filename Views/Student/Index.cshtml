@@ -151,10 +151,13 @@
                     })
                     .fail(function (xhr) {
                         $("#student-results").attr("aria-busy", "false");
+                        const msg = xhr.responseJSON && xhr.responseJSON.message
+                            ? xhr.responseJSON.message
+                            : "Không thể tải danh sách (HTTP " + xhr.status + "). Vui lòng thử lại.";
                         $("#student-message")
                             .removeClass("alert-success d-none")
                             .addClass("alert-danger")
-                            .text("Không thể tải danh sách (HTTP " + xhr.status + "). Vui lòng thử lại.");
+                            .text(msg);
                     });
             }
 
@@ -215,9 +218,12 @@
                         parseValidation(modalContent.find("form"));
                     })
                     .fail(function (xhr) {
+                        const msg = xhr.responseJSON && xhr.responseJSON.message
+                            ? xhr.responseJSON.message
+                            : "Không tải được biểu mẫu (HTTP " + xhr.status + "). Vui lòng thử lại.";
                         modalContent.html(
-                            '<div class="alert alert-danger mb-0" role="alert">Không tải được biểu mẫu (HTTP ' +
-                            xhr.status + '). Vui lòng thử lại.</div>');
+                            '<div class="alert alert-danger mb-0" role="alert">' +
+                            $("<div>").text(msg).html() + '</div>');
                     });
             });
 
@@ -252,9 +258,11 @@
                             return;
                         }
 
-                        const message = xhr.status === 404
-                            ? "Sinh viên không còn tồn tại. Hãy tải lại danh sách."
-                            : "Không thể lưu thay đổi (HTTP " + xhr.status + "). Vui lòng thử lại.";
+                        const message = xhr.responseJSON && xhr.responseJSON.message
+                            ? xhr.responseJSON.message
+                            : xhr.status === 404
+                                ? "Sinh viên không còn tồn tại. Hãy tải lại danh sách."
+                                : "Không thể lưu thay đổi (HTTP " + xhr.status + "). Vui lòng thử lại.";
                         let error = modalContent.find(".js-student-request-error");
                         if (!error.length) {
                             error = $('<div class="alert alert-danger js-student-request-error" role="alert"></div>')

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +7,7 @@ using DemoMVC.Models;
 
 namespace DemoMVC.Controllers
 {
+    [Authorize]
     public class ProductController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -89,11 +91,11 @@ namespace DemoMVC.Controllers
             string newProductId = "";
 
             var lastProduct = _context.Products
-                .Where(p => p.ProductId.StartsWith(prefix))
+                .Where(p => p.ProductId != null && p.ProductId.StartsWith(prefix))
                 .OrderByDescending(p => p.ProductId)
                 .FirstOrDefault();
 
-            if (lastProduct == null)
+            if (lastProduct?.ProductId == null)
             {
                 newProductId = prefix + "0001";
             }

@@ -4,34 +4,142 @@
     ViewData["Title"] = "Cập nhật Role người dùng";
 }
 
-<h1 class="h3">Cập nhật Role người dùng</h1>
-<p><strong>@Model.UserName</strong> (@Model.Email)</p>
+<div class="row justify-content-center py-3">
+    <div class="col-lg-8">
+        @if (TempData["ErrorMessage"] is string errorMessage)
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                @errorMessage
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+            </div>
+        }
 
-<form asp-action="Edit" method="post">
-    <input asp-for="UserId" type="hidden" />
-    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-    @if (Model.AvailableRoles.Count == 0)
-    {
-        <p>Chưa có Role nào được tạo.</p>
-    }
-    else
-    {
-        <fieldset class="mb-3">
-            <legend class="fs-6">Chọn Role</legend>
-            @foreach (var role in Model.AvailableRoles)
-            {
-                <div class="form-check">
-                    <input class="form-check-input"
-                           type="checkbox"
-                           name="SelectedRoles"
-                           value="@role.Name"
-                           checked="@role.IsSelected"
-                           id="role-@role.Name" />
-                    <label class="form-check-label" for="role-@role.Name">@role.Name</label>
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="text-muted small">Tài khoản đang cấu hình</div>
+                    <h1 class="h4 mb-1">@(Model.Email ?? Model.UserName)</h1>
+                    <div class="small text-muted">
+                        UserName: <strong>@(Model.UserName ?? "-")</strong>
+                        <span class="mx-1">|</span>
+                        ID: <code>@Model.UserId</code>
+                    </div>
                 </div>
-            }
-        </fieldset>
-    }
-    <button type="submit" class="btn btn-primary">Lưu Role</button>
-    <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
-</form>
+                <div class="text-end">
+                    @if (Model.EmailConfirmed)
+                    {
+                        <span class="badge text-bg-success">Email đã xác thực</span>
+                    }
+                    else
+                    {
+                        <span class="badge text-bg-warning">Email chưa xác thực</span>
+                    }
+                    <div class="mt-2">
+                        <span class="small text-muted me-1">Role hiện tại:</span>
+                        @if (Model.CurrentRoles.Count == 0)
+                        {
+                            <span class="badge text-bg-light border text-muted">Chưa có Role</span>
+                        }
+                        else
+                        {
+                            @foreach (var roleName in Model.CurrentRoles)
+                            {
+                                <span class="badge @(SystemRoles.IsSystemRole(roleName) ? "text-bg-danger" : "text-bg-info") ms-1">
+                                    @roleName
+                                </span>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h5 mb-0">Chọn các Role muốn gán</h2>
+                @if (Model.AvailableRoles.Count > 0)
+                {
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Chọn nhanh Role">
+                        <button type="button" class="btn btn-outline-primary" id="btn-select-all-roles">
+                            Chọn tất cả
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary" id="btn-clear-all-roles">
+                            Bỏ chọn tất cả
+                        </button>
+                    </div>
+                }
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Edit" method="post">
+                    <input asp-for="UserId" type="hidden" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 mb-3"></div>
+                    <span asp-validation-for="SelectedRoles" class="text-danger fw-semibold d-block mb-3"></span>
+
+                    @if (Model.AvailableRoles.Count == 0)
+                    {
+                        <div class="alert alert-info mb-3">
+                            Hiện chưa có Role nào trong hệ thống.
+                            <a asp-controller="Roles" asp-action="Create" class="alert-link">Tạo Role mới tại đây</a>.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="list-group mb-4">
+                            @foreach (var role in Model.AvailableRoles)
+                            {
+                                var checkboxId = $"role-check-{role.Id}";
+                                <label class="list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-3 py-3"
+                                       for="@checkboxId">
+                                    <div class="d-flex align-items-start gap-3">
+                                        <input class="form-check-input mt-1 js-user-role-checkbox"
+                                               type="checkbox"
+                                               name="SelectedRoles"
+                                               value="@role.Name"
+                                               checked="@role.IsSelected"
+                                               id="@checkboxId" />
+                                        <div>
+                                            <div class="fw-semibold">
+                                                @role.Name
+                                                @if (role.IsSystemRole)
+                                                {
+                                                    <span class="badge text-bg-danger ms-1">Hệ thống toàn quyền</span>
+                                                }
+                                            </div>
+                                            <div class="small text-muted">@role.Description</div>
+                                        </div>
+                                    </div>
+                                    <div class="text-end text-nowrap small">
+                                        <span class="badge text-bg-light border text-dark">
+                                            @(role.IsSystemRole ? "100% quyền" : $"{role.PermissionCount} quyền")
+                                        </span>
+                                    </div>
+                                </label>
+                            }
+                        </div>
+                    }
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary" disabled="@(Model.AvailableRoles.Count == 0)">
+                            Lưu cấu hình Role
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">Quay lại danh sách</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        $(function () {
+            $("#btn-select-all-roles").on("click", function () {
+                $(".js-user-role-checkbox").prop("checked", true);
+            });
+            $("#btn-clear-all-roles").on("click", function () {
+                $(".js-user-role-checkbox").prop("checked", false);
+            });
+        });
+    </script>
+}

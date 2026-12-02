@@ -2,54 +2,253 @@
 
 @{
     ViewData["Title"] = "Quản lý Role";
+    var totalRoles = Model.Count;
+    var systemRolesCount = Model.Count(r => r.IsSystemRole);
+    var customRolesCount = totalRoles - systemRolesCount;
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">Quản lý Role</h1>
-    <a asp-action="Create" class="btn btn-primary">Tạo Role</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Quản lý Role hệ thống</h1>
+        <p class="text-muted mb-0">Tạo mới, chỉnh sửa tên, xóa Role và điều hướng cấu hình quyền truy cập</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="UserRoles" asp-action="Index" asp-permission="UserRoles.Index" class="btn btn-outline-secondary">
+            Gán Role người dùng
+        </a>
+        <a asp-controller="RolePermissions" asp-action="Index" asp-permission="RolePermissions.Index" class="btn btn-outline-primary">
+            Ma trận Phân quyền
+        </a>
+        <button type="button"
+                class="btn btn-primary"
+                data-bs-toggle="modal"
+                data-bs-target="#quickCreateRoleModal"
+                asp-permission="Roles.Create">
+            + Tạo Role nhanh
+        </button>
+        <a asp-action="Create" asp-permission="Roles.Create" class="btn btn-outline-primary">
+            Trang tạo Role
+        </a>
+    </div>
 </div>
 
 @if (TempData["SuccessMessage"] is string successMessage)
 {
-    <div class="alert alert-success">@successMessage</div>
+    <div class="alert alert-success alert-dismissible fade show" role="status">
+        @successMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
 }
 @if (TempData["ErrorMessage"] is string errorMessage)
 {
-    <div class="alert alert-danger">@errorMessage</div>
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
 }
 
-<table class="table table-striped align-middle">
-    <thead>
-        <tr>
-            <th>Tên Role</th>
-            <th>Số tài khoản</th>
-            <th class="text-end">Thao tác</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var role in Model)
-        {
-            <tr>
-                <td>
-                    @role.Name
-                    @if (role.IsSystemRole)
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Tổng số Role</div>
+                <div class="fs-4 fw-bold text-primary">@totalRoles</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Role quản trị hệ thống</div>
+                <div class="fs-4 fw-bold text-danger">@systemRolesCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Role nghiệp vụ / tùy chỉnh</div>
+                <div class="fs-4 fw-bold text-success">@customRolesCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Tên Role</th>
+                    <th>Mô tả</th>
+                    <th class="text-center">Người dùng</th>
+                    <th class="text-center">Quyền Action</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted">Chưa có Role nào trong hệ thống.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var role in Model)
                     {
-                        <span class="badge text-bg-secondary">Mặc định</span>
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">
+                                    @role.Name
+                                    @if (role.IsSystemRole)
+                                    {
+                                        <span class="badge text-bg-danger ms-1">Hệ thống mặc định</span>
+                                    }
+                                </div>
+                                <div class="small text-muted">Normalized: <code>@role.NormalizedName</code></div>
+                            </td>
+                            <td class="text-muted small">@role.Description</td>
+                            <td class="text-center">
+                                <a asp-controller="UserRoles"
+                                   asp-action="Index"
+                                   asp-route-roleFilter="@role.Name"
+                                   class="badge rounded-pill text-bg-secondary text-decoration-none">
+                                    @role.UserCount tài khoản
+                                </a>
+                            </td>
+                            <td class="text-center">
+                                @if (role.IsSystemRole)
+                                {
+                                    <span class="badge rounded-pill text-bg-success">
+                                        Toàn quyền (@role.TotalCatalogActions/@role.TotalCatalogActions)
+                                    </span>
+                                }
+                                else
+                                {
+                                    <a asp-controller="RolePermissions"
+                                       asp-action="Index"
+                                       asp-route-roleId="@role.Id"
+                                       class="badge rounded-pill @(role.PermissionCount > 0 ? "text-bg-info" : "text-bg-warning") text-decoration-none">
+                                        @role.PermissionCount / @role.TotalCatalogActions quyền
+                                    </a>
+                                }
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a asp-controller="RolePermissions"
+                                   asp-action="Index"
+                                   asp-route-roleId="@role.Id"
+                                   asp-permission="RolePermissions.Index"
+                                   class="btn btn-sm btn-outline-secondary">
+                                    @(role.IsSystemRole ? "Xem quyền" : "Phân quyền")
+                                </a>
+                                @if (!role.IsSystemRole)
+                                {
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary js-edit-role-modal"
+                                            data-role-id="@role.Id"
+                                            data-role-name="@role.Name"
+                                            asp-permission="Roles.Edit">
+                                        Sửa nhanh
+                                    </button>
+                                    <a asp-action="Edit"
+                                       asp-route-id="@role.Id"
+                                       asp-permission="Roles.Edit"
+                                       class="btn btn-sm btn-outline-primary">
+                                        Sửa
+                                    </a>
+                                    <a asp-action="Delete"
+                                       asp-route-id="@role.Id"
+                                       asp-permission="Roles.Delete"
+                                       class="btn btn-sm btn-outline-danger">
+                                        Xóa
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="badge text-bg-light border text-muted ms-1">Bảo vệ hệ thống</span>
+                                }
+                            </td>
+                        </tr>
                     }
-                </td>
-                <td>@role.UserCount</td>
-                <td class="text-end">
-                    @if (!role.IsSystemRole)
-                    {
-                        <a asp-action="Edit" asp-route-id="@role.Id" class="btn btn-sm btn-outline-primary">Sửa</a>
-                        <a asp-action="Delete" asp-route-id="@role.Id" class="btn btn-sm btn-outline-danger">Xóa</a>
-                    }
-                    else
-                    {
-                        <span class="text-muted">Không thể sửa hoặc xóa</span>
-                    }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal tạo nhanh Role -->
+<div class="modal fade" id="quickCreateRoleModal" tabindex="-1" aria-labelledby="quickCreateRoleLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Create" method="post">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="quickCreateRoleLabel">Tạo mới Role</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="quick-role-name" class="form-label">Tên Role <span class="text-danger">*</span></label>
+                        <input id="quick-role-name"
+                               name="Name"
+                               class="form-control"
+                               maxlength="256"
+                               required
+                               placeholder="Ví dụ: Manager, Lecturer, Staff..." />
+                        <div class="form-text">Tên Role không trùng lặp (không phân biệt chữ hoa/thường).</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary">Tạo Role</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal sửa nhanh tên Role -->
+<div class="modal fade" id="quickEditRoleModal" tabindex="-1" aria-labelledby="quickEditRoleLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Edit" method="post">
+                <input type="hidden" id="edit-role-id" name="Id" />
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="quickEditRoleLabel">Đổi tên Role</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="edit-role-name" class="form-label">Tên Role mới <span class="text-danger">*</span></label>
+                        <input id="edit-role-name"
+                               name="Name"
+                               class="form-control"
+                               maxlength="256"
+                               required />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            const editModalEl = document.getElementById("quickEditRoleModal");
+            if (!editModalEl) return;
+            const editModal = bootstrap.Modal.getOrCreateInstance(editModalEl);
+
+            $(document).on("click", ".js-edit-role-modal", function () {
+                const btn = $(this);
+                $("#edit-role-id").val(btn.data("role-id"));
+                $("#edit-role-name").val(btn.data("role-name"));
+                editModal.show();
+            });
+        });
+    </script>
+}
