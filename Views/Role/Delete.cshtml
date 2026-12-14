@@ -1,0 +1,24 @@
+@using Microsoft.AspNetCore.Identity
+@model IdentityRole
+
+@{
+    ViewData["Title"] = "Xóa Role";
+}
+
+<div class="row justify-content-center py-3">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h1 class="h4 mb-0 text-danger">Xác nhận xóa Role</h1>
+            </div>
+            <div class="card-body p-4">
+                <p>Bạn có chắc chắn muốn xóa Role <strong>@Model.Name</strong> không?</p>
+                <form asp-action="Delete" method="post" class="d-flex gap-2">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

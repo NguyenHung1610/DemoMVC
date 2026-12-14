@@ -5,26 +5,37 @@
     var tableUrl = Url.Action("Table");
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <h1 class="h2 mb-1">Danh sách sinh viên</h1>
         <p class="text-muted mb-0">Quản lý thông tin sinh viên</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <button type="button"
-                class="btn btn-outline-primary"
-                data-bs-toggle="modal"
-                data-bs-target="#student-import-modal">
-            Import Excel
-        </button>
-        <button type="button"
                 class="btn btn-primary js-student-modal"
                 data-url="@Url.Action("Create")"
                 data-title="Thêm sinh viên">
             Thêm sinh viên
         </button>
+        <a class="btn btn-success" asp-action="Download">Download</a>
     </div>
 </div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="status">
+        @successMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+<form asp-action="Upload" enctype="multipart/form-data" method="post" class="mb-3">
+    <div class="row form-control align-items-center g-2 py-2 mx-0">
+        <label class="col-sm-2 col-form-label mb-0">Import data from Excel:</label>
+        <input type="file" name="file" accept=".xls,.xlsx" class="col-sm-4" />
+        <input type="submit" value="Upload" class="btn btn-primary col-sm-1" />
+    </div>
+</form>
 
 <div id="student-message" class="alert alert-success d-none" role="status"></div>
 
@@ -68,48 +79,6 @@
     </div>
 </div>
 
-<div class="modal fade" id="student-import-modal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2 class="modal-title fs-5">Import sinh viên từ Excel</h2>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
-            </div>
-            <div class="modal-body">
-                <p>
-                    File .xlsx cần có các cột theo đúng thứ tự:
-                    <code>FullName, Email, Address, AdmissionYear, TrainingSystemCode, MajorCode, DepartmentCode</code>.
-                </p>
-                <p><a asp-controller="ExcelImport" asp-action="DownloadTemplate">Tải file Excel mẫu</a></p>
-                <form id="student-import-form"
-                      asp-controller="ExcelImport"
-                      asp-action="Import"
-                      method="post"
-                      enctype="multipart/form-data">
-                    @Html.AntiForgeryToken()
-                    <div class="mb-3">
-                        <label for="student-import-file" class="form-label">Chọn file .xlsx</label>
-                        <input id="student-import-file"
-                               name="file"
-                               type="file"
-                               class="form-control"
-                               accept=".xlsx"
-                               required />
-                        <div class="form-text">Kích thước tối đa 10 MB. Dòng trống sẽ được bỏ qua.</div>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <button id="student-import-preview" type="button" class="btn btn-outline-primary">
-                            Xem trước
-                        </button>
-                        <button type="submit" class="btn btn-primary">Import</button>
-                    </div>
-                </form>
-                <div id="student-import-result" class="mt-3" aria-live="polite"></div>
-            </div>
-        </div>
-    </div>
-</div>
-
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
@@ -117,7 +86,6 @@
             const modalElement = document.getElementById("student-modal");
             const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
             const modalContent = $("#student-modal-content");
-            const importModalElement = document.getElementById("student-import-modal");
             const tableUrl = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tableUrl));
 
             function updateAddressBar(params, replace) {
@@ -192,8 +160,8 @@
                 if ($(this).closest(".page-item").hasClass("disabled")) {
                     return;
                 }
-                const tableUrl = new URL($(this).data("table-url"), window.location.origin);
-                loadStudentTable(tableUrl.searchParams, true, false);
+                const pageTableUrl = new URL($(this).data("table-url"), window.location.origin);
+                loadStudentTable(pageTableUrl.searchParams, true, false);
             });
 
             window.addEventListener("popstate", function () {
@@ -215,7 +183,7 @@
                 $.get(button.data("url"))
                     .done(function (html) {
                         modalContent.html(html);
-                        parseValidation(modalContent.find("form"));
+                        parseValidation(modalContent.find('form:not([enctype="multipart/form-data"])'));
                     })
                     .fail(function (xhr) {
                         const msg = xhr.responseJSON && xhr.responseJSON.message
@@ -227,7 +195,7 @@
                     });
             });
 
-            $(document).on("submit", "#student-modal form", function (event) {
+            $(document).on("submit", '#student-modal form:not([enctype="multipart/form-data"])', function (event) {
                 event.preventDefault();
                 const form = this;
                 if (!$(form).valid()) {
@@ -254,7 +222,7 @@
                     .fail(function (xhr) {
                         if (xhr.status === 422) {
                             modalContent.html(xhr.responseText);
-                            parseValidation(modalContent.find("form"));
+                            parseValidation(modalContent.find('form:not([enctype="multipart/form-data"])'));
                             return;
                         }
 
@@ -276,121 +244,6 @@
             modalElement.addEventListener("hidden.bs.modal", function () {
                 modalContent.empty();
             });
-
-            importModalElement.addEventListener("show.bs.modal", function () {
-                $("#student-import-result").empty();
-            });
-
-            $("#student-import-preview").on("click", function () {
-                const form = document.getElementById("student-import-form");
-                if (!form.reportValidity()) {
-                    return;
-                }
-
-                const button = $(this);
-                button.prop("disabled", true);
-                $.ajax({
-                    url: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Url.Action("Preview", "ExcelImport"))),
-                    method: "POST",
-                    data: new FormData(form),
-                    processData: false,
-                    contentType: false
-                })
-                    .done(function (result) {
-                        const report = $("#student-import-result").empty();
-                        $("<div>")
-                            .addClass("alert " + (result.errorRows > 0 ? "alert-warning" : "alert-success"))
-                            .text("Xem trước: " + result.totalRows + " dòng; " +
-                                result.successfulRows + " hợp lệ; " + result.errorRows + " dòng lỗi.")
-                            .appendTo(report);
-                        appendImportErrors(report, result.errors);
-
-                        if (result.previewRows && result.previewRows.length > 0) {
-                            const table = $("<table>").addClass("table table-sm table-bordered mt-2");
-                            const body = $("<tbody>").appendTo(table);
-                            result.previewRows.forEach(function (row) {
-                                $("<tr>")
-                                    .toggleClass("table-danger", !row.isValid)
-                                    .append($("<td>").text(row.rowNumber))
-                                    .append($("<td>").text(row.studentCode || ""))
-                                    .append($("<td>").text(row.fullName))
-                                    .append($("<td>").text(row.email))
-                                    .appendTo(body);
-                            });
-                            report.append(table);
-                        }
-                    })
-                    .fail(function (xhr) {
-                        showImportFailure(xhr);
-                    })
-                    .always(function () {
-                        button.prop("disabled", false);
-                    });
-            });
-
-            $("#student-import-form").on("submit", function (event) {
-                event.preventDefault();
-                const form = this;
-                const submitButton = $(form).find('[type="submit"]');
-                const formData = new FormData(form);
-                submitButton.prop("disabled", true);
-
-                $.ajax({
-                    url: form.action,
-                    method: form.method || "POST",
-                    data: formData,
-                    processData: false,
-                    contentType: false
-                })
-                    .done(function (result) {
-                        const report = $("#student-import-result").empty();
-                        $("<div>")
-                            .addClass("alert " + (result.errorRows > 0 ? "alert-warning" : "alert-success"))
-                            .attr("role", "status")
-                            .text("Import hoàn tất: " + result.totalRows + " dòng; " +
-                                result.successfulRows + " thành công; " + result.errorRows + " dòng lỗi.")
-                            .appendTo(report);
-
-                        appendImportErrors(report, result.errors);
-
-                        if (result.successfulRows > 0) {
-                            loadStudentTable(currentStudentTableParams(), true, true);
-                        }
-                    })
-                    .fail(function (xhr) {
-                        showImportFailure(xhr);
-                    })
-                    .always(function () {
-                        submitButton.prop("disabled", false);
-                    });
-            });
-
-            function appendImportErrors(report, errors) {
-                if (!errors || errors.length === 0) {
-                    return;
-                }
-
-                const list = $("<ul>").addClass("mb-0");
-                errors.forEach(function (error) {
-                    $("<li>")
-                        .text("Dòng " + error.rowNumber + ", cột " + error.column + ": " + error.reason)
-                        .appendTo(list);
-                });
-                report.append(list);
-            }
-
-            function showImportFailure(xhr) {
-                const message = xhr.responseJSON && xhr.responseJSON.message
-                    ? xhr.responseJSON.message
-                    : "Không thể xử lý file (HTTP " + xhr.status + "). Vui lòng thử lại.";
-                $("#student-import-result")
-                    .empty()
-                    .append(
-                        $("<div>")
-                            .addClass("alert alert-danger")
-                            .attr("role", "alert")
-                            .text(message));
-            }
         });
     </script>
 }

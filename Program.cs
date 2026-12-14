@@ -1,64 +1,131 @@
-using DemoMVC.Authorization;
 using DemoMVC.Data;
-using DemoMVC.Models;
-using DemoMVC.Services;
+using DemoMVC.Models.Entities;
+using DemoMVC.Models.Process;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Storage;
+using OfficeOpenXml;
+
+ExcelPackage.License.SetNonCommercialPersonal("DemoMVC");
 
 var builder = WebApplication.CreateBuilder(args);
+
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
-builder.Services.AddDbContext<IdentityContext>(options =>
-    options.UseSqlite(
-        connectionString,
-        sqlite => sqlite.MigrationsHistoryTable("__IdentityMigrationsHistory")));
 
-builder.Services.AddMemoryCache();
+// Cấu hình gửi Email qua MailKit (Phần 3)
+builder.Services.AddOptions();
+var mailSettings = builder.Configuration.GetSection("MailSettings");
+builder.Services.Configure<MailSettings>(mailSettings);
+builder.Services.AddTransient<IEmailSender, SendMailService>();
+
+// Đăng ký MVC Controllers + Identity Razor Pages (Phần 1 & 2)
 builder.Services.AddControllersWithViews();
+builder.Services.AddRazorPages();
+
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     {
-        options.User.RequireUniqueEmail = true;
-        options.SignIn.RequireConfirmedAccount = true;
+        // Cấu hình Lockout
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
         options.Lockout.MaxFailedAccessAttempts = 5;
-        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        options.Lockout.AllowedForNewUsers = true;
+
+        // Cấu hình Password
+        options.Password.RequireDigit = true;
+        options.Password.RequiredLength = 8;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireLowercase = false;
+
+        // Cấu hình SignIn (tắt bắt buộc xác nhận tài khoản/email để đăng nhập ngay sau khi đăng ký)
+        options.SignIn.RequireConfirmedAccount = false;
+        options.SignIn.RequireConfirmedEmail = false;
+        options.SignIn.RequireConfirmedPhoneNumber = false;
+
+        // Cấu hình User
+        options.User.RequireUniqueEmail = true;
     })
-    .AddEntityFrameworkStores<IdentityContext>()
+    .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
 
+// Cấu hình Cookie xác thực (hỗ trợ cả profile http://localhost:5012 và https://localhost:7050 khi chạy Development)
 builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(60);
+    options.SlidingExpiration = true;
+    options.LoginPath = "/Identity/Account/Login";
+    options.AccessDeniedPath = "/Identity/Account/AccessDenied";
+    options.Events.OnRedirectToLogin = context =>
     {
-        options.LoginPath = "/Account/Login";
-        options.AccessDeniedPath = "/Account/AccessDenied";
-        options.Events.OnRedirectToLogin = context =>
-            RedirectOrRespondAsync(
-                context.HttpContext,
-                context.RedirectUri,
-                StatusCodes.Status401Unauthorized,
-                "Vui lòng đăng nhập để tiếp tục.");
-        options.Events.OnRedirectToAccessDenied = context =>
-            RedirectOrRespondAsync(
-                context.HttpContext,
-                context.RedirectUri,
-                StatusCodes.Status403Forbidden,
-                "Bạn không có quyền thực hiện thao tác này.");
-    });
+        if (string.Equals(context.Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return context.Response.WriteAsJsonAsync(new { message = "Vui lòng đăng nhập để thực hiện thao tác này." });
+        }
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        if (string.Equals(context.Request.Headers["X-Requested-With"], "XMLHttpRequest", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return context.Response.WriteAsJsonAsync(new { message = "Bạn không có quyền thực hiện thao tác này." });
+        }
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+});
 
-builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection("Smtp"));
-builder.Services.AddTransient<IStudentEmailSender, SmtpStudentEmailSender>();
-builder.Services.AddScoped<ExcelImportService>();
-builder.Services.AddSingleton<MvcActionCatalogService>();
-builder.Services.AddScoped<RolePermissionService>();
-builder.Services.AddScoped<RolePermissionSeeder>();
-builder.Services.AddScoped<DynamicAuthorizationMiddleware>();
+// Cấu hình Data Protection lưu key ra ./keys
+var keysDirectory = new DirectoryInfo(@"./keys");
+if (!keysDirectory.Exists)
+{
+    keysDirectory.Create();
+}
+
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(keysDirectory)
+    .SetApplicationName("DemoMVC")
+    .SetDefaultKeyLifetime(TimeSpan.FromDays(14));
+
+// Cấu hình Phân quyền Policy: User Claim, Role Policy, Custom Requirement & SystemPermissions (Phần 4)
+builder.Services.AddAuthorization(options =>
+{
+    // Cấp độ 3: Policy kiểm tra User Claim
+    options.AddPolicy("CanUploadProduct", policy =>
+        policy.RequireClaim("Feature", "ProductUpload"));
+
+    // Cấp độ 4: Policy kiểm tra Role & Custom Requirement kiểm tra Số điện thoại hợp lệ
+    options.AddPolicy("PolicyAdmin", policy =>
+        policy.RequireRole("Admin"));
+    options.AddPolicy("PolicyManagerOrAdmin", policy =>
+        policy.RequireRole("Admin", "Manager"));
+    options.AddPolicy("PolicyByPhoneNumber", policy =>
+        policy.Requirements.Add(new PolicyByPhoneNumberRequirement()));
+
+    // Cấp độ 5: Tự động đăng ký toàn bộ Policy tương ứng với SystemPermissions (Role Claims)
+    foreach (var permission in SystemPermissions.All)
+    {
+        options.AddPolicy(permission.Value, policy =>
+            policy.RequireClaim(SystemPermissions.ClaimType, permission.Value));
+    }
+});
+
+builder.Services.AddSingleton<IAuthorizationHandler, PolicyByPhoneNumberHandler>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -70,7 +137,6 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseMiddleware<DynamicAuthorizationMiddleware>();
 
 app.MapStaticAssets();
 
@@ -79,89 +145,25 @@ app.MapControllerRoute(
         pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
+app.MapRazorPages()
+    .WithStaticAssets();
+
 if (!EF.IsDesignTime)
 {
-    await InitializeDatabasesAndSeedAsync(app);
+    using var scope = app.Services.CreateScope();
+    var logger = scope.ServiceProvider
+        .GetRequiredService<ILoggerFactory>()
+        .CreateLogger("Startup");
+    try
+    {
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.MigrateAsync();
+        await IdentitySeeder.SeedAsync(app.Services);
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Lỗi khi chạy Migrate/Seed dữ liệu Identity lúc khởi động.");
+    }
 }
 
 app.Run();
-
-static async Task InitializeDatabasesAndSeedAsync(WebApplication app)
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    var logger = scope.ServiceProvider
-        .GetRequiredService<ILoggerFactory>()
-        .CreateLogger("DatabaseInitializer");
-
-    try
-    {
-        var applicationContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await EnsureApplicationTablesExistAsync(applicationContext);
-
-        var identityContext = scope.ServiceProvider.GetRequiredService<IdentityContext>();
-        await identityContext.Database.MigrateAsync();
-
-        var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
-        var seeder = scope.ServiceProvider.GetRequiredService<RolePermissionSeeder>();
-        await seeder.SeedAsync(configuration);
-    }
-    catch (Exception exception)
-    {
-        logger.LogError(
-            exception,
-            "Đã xảy ra lỗi khi khởi tạo/migrate cơ sở dữ liệu hoặc seed dữ liệu phân quyền lúc khởi động.");
-    }
-}
-
-static async Task EnsureApplicationTablesExistAsync(ApplicationDbContext context)
-{
-    var created = await context.Database.EnsureCreatedAsync();
-    if (created)
-    {
-        return;
-    }
-
-    // Phòng trường hợp IdentityContext đã tạo bảng AspNet* trước trên cùng file App.db khiến EnsureCreatedAsync bỏ qua bảng Student/Products
-    var connection = context.Database.GetDbConnection();
-    var shouldClose = connection.State != System.Data.ConnectionState.Open;
-    if (shouldClose)
-    {
-        await context.Database.OpenConnectionAsync();
-    }
-
-    try
-    {
-        await using var command = connection.CreateCommand();
-        command.CommandText =
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Student';";
-        var count = Convert.ToInt32(await command.ExecuteScalarAsync());
-        if (count == 0)
-        {
-            var creator = context.GetService<IRelationalDatabaseCreator>();
-            await creator.CreateTablesAsync();
-        }
-    }
-    finally
-    {
-        if (shouldClose)
-        {
-            await context.Database.CloseConnectionAsync();
-        }
-    }
-}
-
-static Task RedirectOrRespondAsync(
-    HttpContext context,
-    string redirectUri,
-    int statusCode,
-    string message)
-{
-    if (DynamicAuthorizationMiddleware.IsAjaxOrJsonRequest(context.Request))
-    {
-        context.Response.StatusCode = statusCode;
-        return context.Response.WriteAsJsonAsync(new { message });
-    }
-
-    context.Response.Redirect(redirectUri);
-    return Task.CompletedTask;
-}

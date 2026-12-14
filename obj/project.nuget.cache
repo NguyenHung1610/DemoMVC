@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "yc6TN38ylK0=",
+  "dgSpecHash": "UndQBvrNRyM=",
   "success": true,
   "projectFilePath": "E:\\DemoMVC\\DemoMVC.csproj",
   "expectedPackageFiles": [
@@ -63,7 +63,9 @@
     "C:\\Users\\eriks\\.nuget\\packages\\humanizer.core.zh-cn\\2.14.1\\humanizer.core.zh-cn.2.14.1.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\humanizer.core.zh-hans\\2.14.1\\humanizer.core.zh-hans.2.14.1.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\humanizer.core.zh-hant\\2.14.1\\humanizer.core.zh-hant.2.14.1.nupkg.sha512",
+    "C:\\Users\\eriks\\.nuget\\packages\\mailkit\\5.1.0\\mailkit.5.1.0.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.aspnetcore.identity.entityframeworkcore\\10.0.12\\microsoft.aspnetcore.identity.entityframeworkcore.10.0.12.nupkg.sha512",
+    "C:\\Users\\eriks\\.nuget\\packages\\microsoft.aspnetcore.identity.ui\\10.0.12\\microsoft.aspnetcore.identity.ui.10.0.12.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.aspnetcore.razor.language\\6.0.24\\microsoft.aspnetcore.razor.language.6.0.24.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.bcl.asyncinterfaces\\8.0.0\\microsoft.bcl.asyncinterfaces.8.0.0.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.build\\17.11.48\\microsoft.build.17.11.48.nupkg.sha512",
@@ -94,6 +96,7 @@
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.entityframeworkcore.sqlserver\\10.0.12\\microsoft.entityframeworkcore.sqlserver.10.0.12.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.entityframeworkcore.tools\\10.0.12\\microsoft.entityframeworkcore.tools.10.0.12.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.extensions.dependencymodel\\10.0.12\\microsoft.extensions.dependencymodel.10.0.12.nupkg.sha512",
+    "C:\\Users\\eriks\\.nuget\\packages\\microsoft.extensions.fileproviders.embedded\\10.0.12\\microsoft.extensions.fileproviders.embedded.10.0.12.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.identity.client\\4.84.2\\microsoft.identity.client.4.84.2.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.identity.client.broker\\4.84.2\\microsoft.identity.client.broker.4.84.2.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.identity.client.extensions.msal\\4.78.0\\microsoft.identity.client.extensions.msal.4.78.0.nupkg.sha512",
@@ -115,6 +118,7 @@
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.visualstudio.web.codegeneration.templating\\10.0.2\\microsoft.visualstudio.web.codegeneration.templating.10.0.2.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.visualstudio.web.codegeneration.utils\\10.0.2\\microsoft.visualstudio.web.codegeneration.utils.10.0.2.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\microsoft.visualstudio.web.codegenerators.mvc\\10.0.2\\microsoft.visualstudio.web.codegenerators.mvc.10.0.2.nupkg.sha512",
+    "C:\\Users\\eriks\\.nuget\\packages\\mimekit.core\\5.1.0\\mimekit.core.5.1.0.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\mono.texttemplating\\3.0.0\\mono.texttemplating.3.0.0.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\newtonsoft.json\\13.0.4\\newtonsoft.json.13.0.4.nupkg.sha512",
     "C:\\Users\\eriks\\.nuget\\packages\\nuget.common\\7.9.0\\nuget.common.7.9.0.nupkg.sha512",
@@ -151,6 +155,18 @@
     "C:\\Users\\eriks\\.nuget\\packages\\system.security.cryptography.protecteddata\\9.0.11\\system.security.cryptography.protecteddata.9.0.11.nupkg.sha512"
   ],
   "logs": [
+    {
+      "code": "NU1902",
+      "level": "Warning",
+      "message": "Package 'Microsoft.AspNetCore.Identity.EntityFrameworkCore' 10.0.12 has a known moderate severity vulnerability, https://github.com/advisories/GHSA-47j5-f64q-w7xc",
+      "projectPath": "E:\\DemoMVC\\DemoMVC.csproj",
+      "warningLevel": 1,
+      "filePath": "E:\\DemoMVC\\DemoMVC.csproj",
+      "libraryId": "Microsoft.AspNetCore.Identity.EntityFrameworkCore",
+      "targetGraphs": [
+        "net10.0"
+      ]
+    },
     {
       "code": "NU1902",
       "level": "Warning",

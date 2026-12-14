@@ -54,7 +54,15 @@
               "target": "Package",
               "version": "[8.7.1, )"
             },
+            "MailKit": {
+              "target": "Package",
+              "version": "[5.1.0, )"
+            },
             "Microsoft.AspNetCore.Identity.EntityFrameworkCore": {
+              "target": "Package",
+              "version": "[10.0.12, )"
+            },
+            "Microsoft.AspNetCore.Identity.UI": {
               "target": "Package",
               "version": "[10.0.12, )"
             },

@@ -1,0 +1,13 @@
+@page
+@model AccessDeniedModel
+@{
+    ViewData["Title"] = "Access denied";
+}
+
+<div class="py-4">
+    <div class="alert alert-danger shadow-sm">
+        <h1 class="h3 text-danger">@ViewData["Title"]</h1>
+        <p class="mb-2">Bạn không có quyền truy cập vào tài nguyên hoặc chức năng này.</p>
+        <a asp-area="" asp-controller="Home" asp-action="Index" class="btn btn-sm btn-outline-danger">Quay về Trang chủ</a>
+    </div>
+</div>

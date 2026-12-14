@@ -1,0 +1,92 @@
+@model UserClaimVM
+
+@{
+    ViewData["Title"] = "Quản lý User Claims";
+}
+
+<div class="row justify-content-center py-3">
+    <div class="col-lg-8">
+        @if (TempData["SuccessMessage"] is string success)
+        {
+            <div class="alert alert-success alert-dismissible fade show">
+                @success
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h1 class="h4 mb-0">Thêm User Claim cho: <span class="text-primary">@Model.UserName</span></h1>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="AddClaim" method="post">
+                    <input type="hidden" asp-for="UserId" />
+                    <input type="hidden" asp-for="UserName" />
+                    <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-5">
+                            <label asp-for="ClaimType" class="form-label">Claim Type</label>
+                            <input asp-for="ClaimType" class="form-control" placeholder="Ví dụ: Feature" />
+                        </div>
+                        <div class="col-md-5">
+                            <label asp-for="ClaimValue" class="form-label">Claim Value</label>
+                            <input asp-for="ClaimValue" class="form-control" placeholder="Ví dụ: ProductUpload" />
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary w-100">Thêm</button>
+                        </div>
+                    </div>
+                    <div class="form-text">
+                        Gợi ý test Cấp độ 3 (User Claim Policy <code>CanUploadProduct</code> trên <code>/Product/Upload</code>):
+                        nhập Claim Type = <code>Feature</code>, Claim Value = <code>ProductUpload</code>.
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-light fw-bold">Danh sách User Claims hiện có</div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Claim Type</th>
+                            <th>Claim Value</th>
+                            <th class="text-end">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.ExistingClaims.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="3" class="text-center py-3 text-muted">Tài khoản này chưa có User Claim nào.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var claim in Model.ExistingClaims)
+                            {
+                                <tr>
+                                    <td><code>@claim.Type</code></td>
+                                    <td>@claim.Value</td>
+                                    <td class="text-end">
+                                        <form asp-action="DeleteClaim" method="post" class="d-inline">
+                                            <input type="hidden" name="userId" value="@Model.UserId" />
+                                            <input type="hidden" name="claimType" value="@claim.Type" />
+                                            <input type="hidden" name="claimValue" value="@claim.Value" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white">
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Quay lại danh sách Tài khoản</a>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj": {}
+    "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj": {}
   },
   "projects": {
-    "E:\\DemoMVC\\DemoMVC.csproj": {
+    "e:\\DemoMVC\\DemoMVC.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "E:\\DemoMVC\\DemoMVC.csproj",
+        "projectUniqueName": "e:\\DemoMVC\\DemoMVC.csproj",
         "projectName": "DemoMVC",
-        "projectPath": "E:\\DemoMVC\\DemoMVC.csproj",
+        "projectPath": "e:\\DemoMVC\\DemoMVC.csproj",
         "packagesPath": "C:\\Users\\eriks\\.nuget\\packages\\",
-        "outputPath": "E:\\DemoMVC\\obj\\",
+        "outputPath": "e:\\DemoMVC\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\eriks\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -54,7 +54,15 @@
               "target": "Package",
               "version": "[8.7.1, )"
             },
+            "MailKit": {
+              "target": "Package",
+              "version": "[5.1.0, )"
+            },
             "Microsoft.AspNetCore.Identity.EntityFrameworkCore": {
+              "target": "Package",
+              "version": "[10.0.12, )"
+            },
+            "Microsoft.AspNetCore.Identity.UI": {
               "target": "Package",
               "version": "[10.0.12, )"
             },
@@ -528,14 +536,14 @@
         }
       }
     },
-    "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj": {
+    "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj",
+        "projectUniqueName": "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj",
         "projectName": "DemoMVC.Tests",
-        "projectPath": "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj",
+        "projectPath": "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj",
         "packagesPath": "C:\\Users\\eriks\\.nuget\\packages\\",
-        "outputPath": "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\obj\\",
+        "outputPath": "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\eriks\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -551,8 +559,8 @@
             "framework": "net10.0",
             "targetAlias": "net10.0",
             "projectReferences": {
-              "E:\\DemoMVC\\DemoMVC.csproj": {
-                "projectPath": "E:\\DemoMVC\\DemoMVC.csproj"
+              "e:\\DemoMVC\\DemoMVC.csproj": {
+                "projectPath": "e:\\DemoMVC\\DemoMVC.csproj"
               }
             }
           }

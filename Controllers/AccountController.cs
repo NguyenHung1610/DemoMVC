@@ -1,347 +1,224 @@
-using System.Text.Encodings.Web;
-using DemoMVC.Models;
-using DemoMVC.Models.Account;
-using DemoMVC.Services;
+using System.Security.Claims;
+using DemoMVC.Models.Entities;
+using DemoMVC.Models.Process;
+using DemoMVC.Models.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
-namespace DemoMVC.Controllers;
-
-[Authorize]
-public sealed class AccountController : Controller
+namespace DemoMVC.Controllers
 {
-    private readonly UserManager<ApplicationUser> _userManager;
-    private readonly SignInManager<ApplicationUser> _signInManager;
-    private readonly IStudentEmailSender _emailSender;
-    private readonly IWebHostEnvironment _environment;
-    private readonly ILogger<AccountController> _logger;
-
-    public AccountController(
-        UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager,
-        IStudentEmailSender emailSender,
-        IWebHostEnvironment environment,
-        ILogger<AccountController> logger)
+    // Cấp độ 4: Áp dụng đồng thời Policy yêu cầu Role Admin và Custom Policy yêu cầu Số điện thoại hợp lệ
+    [Authorize(Policy = "PolicyAdmin")]
+    [Authorize(Policy = "PolicyByPhoneNumber")]
+    public class AccountController : Controller
     {
-        _userManager = userManager;
-        _signInManager = signInManager;
-        _emailSender = emailSender;
-        _environment = environment;
-        _logger = logger;
-    }
+        private readonly UserManager<ApplicationUser> _userManager;
+        private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly SignInManager<ApplicationUser> _signInManager;
 
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult Register()
-    {
-        return View();
-    }
-
-    [HttpPost]
-    [AllowAnonymous]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Register(RegisterViewModel input)
-    {
-        if (!ModelState.IsValid)
+        public AccountController(
+            UserManager<ApplicationUser> userManager,
+            RoleManager<IdentityRole> roleManager,
+            SignInManager<ApplicationUser> signInManager)
         {
-            return View(input);
+            _userManager = userManager;
+            _roleManager = roleManager;
+            _signInManager = signInManager;
         }
 
-        var user = new ApplicationUser
+        [Authorize(Policy = SystemPermissions.AccountView)]
+        public async Task<IActionResult> Index()
         {
-            UserName = input.Email.Trim(),
-            Email = input.Email.Trim()
-        };
-        var result = await _userManager.CreateAsync(user, input.Password);
-        if (!result.Succeeded)
-        {
-            AddIdentityErrors(result);
-            return View(input);
-        }
+            var users = await _userManager.Users.OrderBy(u => u.Email).ToListAsync();
+            var model = new List<UserWithRoleVM>();
 
-        try
-        {
-            await SendConfirmationEmailAsync(user);
-        }
-        catch (EmailDeliveryException exception)
-        {
-            _logger.LogError(exception, "Could not send confirmation email to {Email}.", user.Email);
-            TempData["EmailDeliveryError"] =
-                "Tài khoản đã được tạo nhưng email xác thực chưa gửi được (chưa cấu hình SMTP).";
-            if (_environment.IsDevelopment())
+            foreach (var user in users)
             {
-                var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-                TempData["DevConfirmationUrl"] = Url.Action(
-                    nameof(ConfirmEmail),
-                    "Account",
-                    new { userId = user.Id, code = token });
+                var roles = await _userManager.GetRolesAsync(user);
+                var claims = await _userManager.GetClaimsAsync(user);
+                model.Add(new UserWithRoleVM
+                {
+                    User = user,
+                    Roles = roles,
+                    Claims = claims.Select(c => $"{c.Type}: {c.Value}").ToList()
+                });
             }
+
+            return View(model);
         }
 
-        TempData["RegisterEmail"] = user.Email;
-        return RedirectToAction(nameof(RegisterConfirmation));
-    }
-
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult RegisterConfirmation()
-    {
-        return View();
-    }
-
-    [HttpGet]
-    [AllowAnonymous]
-    public async Task<IActionResult> ConfirmEmail(string? userId, string? code)
-    {
-        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(code))
+        [HttpGet]
+        [Authorize(Policy = SystemPermissions.AssignRole)]
+        public async Task<IActionResult> AssignRole(string userId)
         {
-            return View("ConfirmEmail", false);
-        }
-
-        var user = await _userManager.FindByIdAsync(userId);
-        if (user is null)
-        {
-            return View("ConfirmEmail", false);
-        }
-
-        var result = await _userManager.ConfirmEmailAsync(user, code);
-        return View("ConfirmEmail", result.Succeeded);
-    }
-
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult ResendConfirmation()
-    {
-        return View(new ResendConfirmationViewModel());
-    }
-
-    [HttpPost]
-    [AllowAnonymous]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ResendConfirmation(ResendConfirmationViewModel input)
-    {
-        if (!ModelState.IsValid)
-        {
-            return View(input);
-        }
-
-        var user = await _userManager.FindByEmailAsync(input.Email);
-        if (user is not null && !await _userManager.IsEmailConfirmedAsync(user))
-        {
-            try
+            if (string.IsNullOrWhiteSpace(userId))
             {
-                await SendConfirmationEmailAsync(user);
+                return NotFound();
             }
-            catch (EmailDeliveryException exception)
+
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
             {
-                _logger.LogError(
-                    exception,
-                    "Could not resend confirmation email to {Email}.",
-                    user.Email);
-                ModelState.AddModelError(
-                    string.Empty,
-                    exception.Message);
-                return View(input);
+                return NotFound();
             }
-        }
 
-        ViewData["StatusMessage"] =
-            "Nếu địa chỉ email tồn tại và chưa xác thực, hướng dẫn xác thực đã được gửi.";
-        return View(new ResendConfirmationViewModel());
-    }
+            var userRoles = await _userManager.GetRolesAsync(user);
+            var allRoles = await _roleManager.Roles
+                .OrderBy(r => r.Name)
+                .Select(r => new RoleVM { Id = r.Id, Name = r.Name ?? string.Empty })
+                .ToListAsync();
 
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult Login(string? returnUrl = null)
-    {
-        return View(new LoginViewModel { ReturnUrl = returnUrl });
-    }
-
-    [HttpPost]
-    [AllowAnonymous]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(LoginViewModel input)
-    {
-        if (!ModelState.IsValid)
-        {
-            return View(input);
-        }
-
-        var result = await _signInManager.PasswordSignInAsync(
-            input.Email,
-            input.Password,
-            input.RememberMe,
-            lockoutOnFailure: true);
-
-        if (result.Succeeded)
-        {
-            return LocalRedirect(
-                Url.IsLocalUrl(input.ReturnUrl)
-                    ? input.ReturnUrl!
-                    : Url.Action("Index", "Home")!);
-        }
-
-        if (result.IsLockedOut)
-        {
-            ModelState.AddModelError(string.Empty, "Tài khoản tạm khóa do đăng nhập sai nhiều lần.");
-        }
-        else if (result.IsNotAllowed)
-        {
-            ModelState.AddModelError(
-                string.Empty,
-                "Vui lòng xác thực email trước khi đăng nhập.");
-        }
-        else
-        {
-            ModelState.AddModelError(string.Empty, "Email hoặc mật khẩu không chính xác.");
-        }
-
-        return View(input);
-    }
-
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult AccessDenied()
-    {
-        return View();
-    }
-
-    [HttpPost]
-    [AllowAnonymous]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Logout()
-    {
-        await _signInManager.SignOutAsync();
-        return RedirectToAction("Index", "Home");
-    }
-
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult ForgotPassword()
-    {
-        return View(new ForgotPasswordViewModel());
-    }
-
-    [HttpPost]
-    [AllowAnonymous]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel input)
-    {
-        if (!ModelState.IsValid)
-        {
-            return View(input);
-        }
-
-        var user = await _userManager.FindByEmailAsync(input.Email);
-        if (user is not null && await _userManager.IsEmailConfirmedAsync(user))
-        {
-            var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-            var callbackUrl = Url.Action(
-                nameof(ResetPassword),
-                "Account",
-                new { email = user.Email, code = token },
-                Request.Scheme);
-
-            try
+            var viewModel = new AssignRoleVM
             {
-                await _emailSender.SendAsync(
-                    user.Email!,
-                    "Đặt lại mật khẩu",
-                    $"<p>Để đặt lại mật khẩu, hãy <a href=\"{HtmlEncoder.Default.Encode(callbackUrl!)}\">nhấn vào liên kết này</a>.</p>");
-            }
-            catch (EmailDeliveryException exception)
-            {
-                _logger.LogError(exception, "Could not send password reset email to {Email}.", user.Email);
-                TempData["EmailDeliveryError"] = exception.Message;
-            }
-        }
-
-        return RedirectToAction(nameof(ForgotPasswordConfirmation));
-    }
-
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult ForgotPasswordConfirmation()
-    {
-        return View();
-    }
-
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult ResetPassword(string? email, string? code)
-    {
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(code))
-        {
-            return BadRequest("Liên kết đặt lại mật khẩu không hợp lệ.");
-        }
-
-        return View(new ResetPasswordViewModel { Email = email, Code = code });
-    }
-
-    [HttpPost]
-    [AllowAnonymous]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel input)
-    {
-        if (!ModelState.IsValid)
-        {
-            return View(input);
-        }
-
-        var user = await _userManager.FindByEmailAsync(input.Email);
-        if (user is null)
-        {
-            return RedirectToAction(nameof(ResetPasswordConfirmation));
-        }
-
-        var result = await _userManager.ResetPasswordAsync(user, input.Code, input.Password);
-        if (result.Succeeded)
-        {
-            return RedirectToAction(nameof(ResetPasswordConfirmation));
-        }
-
-        AddIdentityErrors(result);
-        return View(input);
-    }
-
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult ResetPasswordConfirmation()
-    {
-        return View();
-    }
-
-    private async Task SendConfirmationEmailAsync(ApplicationUser user)
-    {
-        var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-        var callbackUrl = Url.Action(
-            nameof(ConfirmEmail),
-            "Account",
-            new { userId = user.Id, code = token },
-            Request.Scheme);
-
-        await _emailSender.SendAsync(
-            user.Email!,
-            "Xác thực tài khoản sinh viên",
-            $"<p>Để xác thực tài khoản, hãy <a href=\"{HtmlEncoder.Default.Encode(callbackUrl!)}\">nhấn vào liên kết này</a>.</p>");
-    }
-
-    private void AddIdentityErrors(IdentityResult result)
-    {
-        foreach (var error in result.Errors)
-        {
-            var message = error.Code switch
-            {
-                "DuplicateUserName" or "DuplicateEmail" => "Email này đã được đăng ký.",
-                "PasswordTooShort" => "Mật khẩu phải có ít nhất 8 ký tự.",
-                "PasswordRequiresDigit" => "Mật khẩu phải có ít nhất một chữ số.",
-                "PasswordRequiresLower" => "Mật khẩu phải có ít nhất một chữ thường.",
-                "PasswordRequiresUpper" => "Mật khẩu phải có ít nhất một chữ hoa.",
-                "PasswordRequiresNonAlphanumeric" => "Mật khẩu phải có ít nhất một ký tự đặc biệt.",
-                _ => error.Description
+                UserId = user.Id,
+                UserEmail = user.Email ?? user.UserName ?? string.Empty,
+                FullName = user.FullName,
+                SelectedRoles = userRoles,
+                AllRoles = allRoles
             };
-            ModelState.AddModelError(string.Empty, message);
+
+            return View(viewModel);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = SystemPermissions.AssignRole)]
+        public async Task<IActionResult> AssignRole(AssignRoleVM model)
+        {
+            var user = await _userManager.FindByIdAsync(model.UserId);
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            var currentRoles = await _userManager.GetRolesAsync(user);
+            var selectedRoles = model.SelectedRoles ?? [];
+
+            var rolesToAdd = selectedRoles.Except(currentRoles, StringComparer.OrdinalIgnoreCase).ToArray();
+            var rolesToRemove = currentRoles.Except(selectedRoles, StringComparer.OrdinalIgnoreCase).ToArray();
+
+            if (rolesToRemove.Length > 0)
+            {
+                await _userManager.RemoveFromRolesAsync(user, rolesToRemove);
+            }
+
+            if (rolesToAdd.Length > 0)
+            {
+                await _userManager.AddToRolesAsync(user, rolesToAdd);
+            }
+
+            if (_userManager.GetUserId(User) == user.Id)
+            {
+                await _signInManager.RefreshSignInAsync(user);
+            }
+
+            TempData["SuccessMessage"] = $"Đã cập nhật Role cho tài khoản '{user.Email}'.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpGet]
+        [Authorize(Policy = SystemPermissions.AddClaim)]
+        public async Task<IActionResult> AddClaim(string userId)
+        {
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                return NotFound();
+            }
+
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            var claims = await _userManager.GetClaimsAsync(user);
+            var model = new UserClaimVM
+            {
+                UserId = user.Id,
+                UserName = user.Email ?? user.UserName ?? string.Empty,
+                ExistingClaims = claims.ToList()
+            };
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = SystemPermissions.AddClaim)]
+        public async Task<IActionResult> AddClaim(UserClaimVM model)
+        {
+            var user = await _userManager.FindByIdAsync(model.UserId);
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            model.ClaimType = model.ClaimType?.Trim() ?? string.Empty;
+            model.ClaimValue = model.ClaimValue?.Trim() ?? string.Empty;
+
+            var existingClaims = await _userManager.GetClaimsAsync(user);
+            if (!ModelState.IsValid)
+            {
+                model.UserName = user.Email ?? user.UserName ?? string.Empty;
+                model.ExistingClaims = existingClaims.ToList();
+                return View(model);
+            }
+
+            if (existingClaims.Any(c =>
+                    string.Equals(c.Type, model.ClaimType, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(c.Value, model.ClaimValue, StringComparison.OrdinalIgnoreCase)))
+            {
+                ModelState.AddModelError(string.Empty, "User đã sở hữu Claim này.");
+                model.UserName = user.Email ?? user.UserName ?? string.Empty;
+                model.ExistingClaims = existingClaims.ToList();
+                return View(model);
+            }
+
+            var result = await _userManager.AddClaimAsync(user, new Claim(model.ClaimType, model.ClaimValue));
+            if (!result.Succeeded)
+            {
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+                model.UserName = user.Email ?? user.UserName ?? string.Empty;
+                model.ExistingClaims = existingClaims.ToList();
+                return View(model);
+            }
+
+            if (_userManager.GetUserId(User) == user.Id)
+            {
+                await _signInManager.RefreshSignInAsync(user);
+            }
+
+            TempData["SuccessMessage"] = $"Đã thêm Claim '{model.ClaimType} = {model.ClaimValue}' cho '{user.Email}'.";
+            return RedirectToAction(nameof(AddClaim), new { userId = user.Id });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Policy = SystemPermissions.AddClaim)]
+        public async Task<IActionResult> DeleteClaim(string userId, string claimType, string claimValue)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+            {
+                return NotFound();
+            }
+
+            var result = await _userManager.RemoveClaimAsync(user, new Claim(claimType, claimValue));
+            if (result.Succeeded)
+            {
+                if (_userManager.GetUserId(User) == user.Id)
+                {
+                    await _signInManager.RefreshSignInAsync(user);
+                }
+                TempData["SuccessMessage"] = $"Đã xóa Claim '{claimType} = {claimValue}'.";
+            }
+
+            return RedirectToAction(nameof(AddClaim), new { userId });
         }
     }
 }

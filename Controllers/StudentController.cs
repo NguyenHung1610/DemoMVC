@@ -1,9 +1,12 @@
+using System.Data;
 using DemoMVC.Data;
 using DemoMVC.Models;
+using DemoMVC.Models.Process;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authorization;
+using OfficeOpenXml;
 
 namespace DemoMVC.Controllers;
 
@@ -11,17 +14,20 @@ namespace DemoMVC.Controllers;
 public class StudentController : Controller
 {
     private readonly ApplicationDbContext _context;
+    private ExcelProcess _excelProcess = new ExcelProcess();
 
     public StudentController(ApplicationDbContext context)
     {
         _context = context;
     }
 
+    [AllowAnonymous]
     public async Task<IActionResult> Index(string? search, int page = 1, int pageSize = 10)
     {
         return View(await GetStudentsPageAsync(search, page, pageSize));
     }
 
+    [AllowAnonymous]
     public async Task<IActionResult> Table(string? search, int page = 1, int pageSize = 10)
     {
         return PartialView("_StudentTable", await GetStudentsPageAsync(search, page, pageSize));
@@ -70,6 +76,7 @@ public class StudentController : Controller
         };
     }
 
+    [AllowAnonymous]
     public async Task<IActionResult> Details(string? id)
     {
         if (id is null)
@@ -84,6 +91,7 @@ public class StudentController : Controller
         return student is null ? NotFound() : PartialView("_Details", student);
     }
 
+    [Authorize(Policy = SystemPermissions.StudentCreate)]
     public async Task<IActionResult> Create()
     {
         await PopulateDepartmentsAsync();
@@ -92,6 +100,7 @@ public class StudentController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = SystemPermissions.StudentCreate)]
     public async Task<IActionResult> Create(
         [Bind("FullName,Address,Email,AdmissionYear,TrainingSystemCode,MajorCode,DepartmentCode")]
         Student student)
@@ -146,6 +155,7 @@ public class StudentController : Controller
         });
     }
 
+    [Authorize(Policy = SystemPermissions.StudentEdit)]
     public async Task<IActionResult> Edit(string? id)
     {
         if (id is null)
@@ -165,6 +175,7 @@ public class StudentController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = SystemPermissions.StudentEdit)]
     public async Task<IActionResult> Edit(
         string id,
         [Bind("StudentCode,FullName,Address,Email,AdmissionYear,TrainingSystemCode,MajorCode,DepartmentCode")]
@@ -205,6 +216,7 @@ public class StudentController : Controller
         return Json(new { message = "Đã cập nhật thông tin sinh viên." });
     }
 
+    [Authorize(Policy = SystemPermissions.StudentDelete)]
     public async Task<IActionResult> Delete(string? id)
     {
         if (id is null)
@@ -221,6 +233,7 @@ public class StudentController : Controller
 
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
+    [Authorize(Policy = SystemPermissions.StudentDelete)]
     public async Task<IActionResult> DeleteConfirmed(string id)
     {
         var student = await _context.Student.FindAsync(id);
@@ -234,6 +247,230 @@ public class StudentController : Controller
         return Json(new { message = "Đã xóa sinh viên." });
     }
 
+    [HttpGet]
+    [Authorize(Policy = SystemPermissions.StudentImport)]
+    public IActionResult Upload()
+    {
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = SystemPermissions.StudentImport)]
+    public async Task<IActionResult> Upload(IFormFile? file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            ModelState.AddModelError("", "Please choose excel file to upload!");
+            return View();
+        }
+
+        string fileExtension = Path.GetExtension(file.FileName);
+        if (!string.Equals(fileExtension, ".xls", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(fileExtension, ".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            ModelState.AddModelError("", "Please choose excel file to upload!");
+            return View();
+        }
+
+        var fileName = DateTime.Now.ToString("yyyyMMdd_HHmmss") + fileExtension;
+        var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "Uploads", "Excels");
+        if (!Directory.Exists(uploadsFolder))
+        {
+            Directory.CreateDirectory(uploadsFolder);
+        }
+
+        var fileLocation = Path.Combine(uploadsFolder, fileName);
+        using (var stream = new FileStream(fileLocation, FileMode.Create))
+        {
+            await file.CopyToAsync(stream);
+        }
+
+        var dt = _excelProcess.ExcelToDataTable(fileLocation);
+
+        var validDepartments = await _context.Departments
+            .AsNoTracking()
+            .Select(d => d.DepartmentCode)
+            .ToDictionaryAsync(code => code, code => code, StringComparer.OrdinalIgnoreCase);
+        var defaultDepartment = validDepartments.ContainsKey("CNTT")
+            ? "CNTT"
+            : validDepartments.Values.FirstOrDefault() ?? "CNTT";
+
+        var existingCodes = (await _context.Student
+                .AsNoTracking()
+                .Select(s => s.StudentCode)
+                .ToListAsync())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        bool hasStudentCodeColumn = dt.Columns.Contains("StudentCode") || dt.Columns.Count >= 8;
+        int offset = hasStudentCodeColumn ? 1 : 0;
+        int importedCount = 0;
+
+        for (int i = 0; i < dt.Rows.Count; i++)
+        {
+            var row = dt.Rows[i];
+
+            string rawStudentCode = hasStudentCodeColumn
+                ? GetCellValue(dt, row, "StudentCode", 0)
+                : string.Empty;
+            string fullName = GetCellValue(dt, row, "FullName", 0 + offset);
+            string email = GetCellValue(dt, row, "Email", 1 + offset);
+            string address = GetCellValue(dt, row, "Address", 2 + offset);
+            string admissionYearText = GetCellValue(dt, row, "AdmissionYear", 3 + offset);
+            string trainingSystemCode = NormalizeTwoDigitCode(
+                GetCellValue(dt, row, "TrainingSystemCode", 4 + offset),
+                defaultCode: "21");
+            string majorCode = NormalizeTwoDigitCode(
+                GetCellValue(dt, row, "MajorCode", 5 + offset),
+                defaultCode: "05");
+            string rawDepartmentCode = GetCellValue(dt, row, "DepartmentCode", 6 + offset);
+
+            if (string.IsNullOrWhiteSpace(fullName) && string.IsNullOrWhiteSpace(email))
+            {
+                continue;
+            }
+
+            // Bỏ qua dòng có mã sinh viên đã tồn tại để tránh lỗi trùng khóa chính khi re-upload file đã export
+            if (!string.IsNullOrWhiteSpace(rawStudentCode) && existingCodes.Contains(rawStudentCode))
+            {
+                continue;
+            }
+
+            if (!int.TryParse(admissionYearText, out int admissionYear) ||
+                admissionYear < 2000 ||
+                admissionYear > 2099)
+            {
+                admissionYear = DateTime.Now.Year;
+            }
+
+            string departmentCode = !string.IsNullOrWhiteSpace(rawDepartmentCode) &&
+                                    validDepartments.TryGetValue(rawDepartmentCode, out var matchedDept)
+                ? matchedDept
+                : defaultDepartment;
+
+            string studentCode = rawStudentCode;
+            if (string.IsNullOrWhiteSpace(studentCode))
+            {
+                string prefix = $"{admissionYear % 100:00}{trainingSystemCode}{majorCode}";
+                studentCode = GenerateNextStudentCode(prefix, existingCodes);
+            }
+
+            existingCodes.Add(studentCode);
+
+            var student = new Student
+            {
+                StudentCode = studentCode,
+                FullName = fullName,
+                Email = email,
+                Address = string.IsNullOrWhiteSpace(address) ? null : address,
+                AdmissionYear = admissionYear,
+                TrainingSystemCode = trainingSystemCode,
+                MajorCode = majorCode,
+                DepartmentCode = departmentCode
+            };
+
+            _context.Add(student);
+            importedCount++;
+        }
+
+        await _context.SaveChangesAsync();
+        TempData["SuccessMessage"] = $"Đã import thành công {importedCount} sinh viên từ file Excel.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [Authorize(Policy = SystemPermissions.StudentExport)]
+    public IActionResult Download()
+    {
+        ExcelProcess.EnsureLicenseConfigured();
+        var fileName = "StudentList.xlsx";
+
+        using (ExcelPackage excelPackage = new ExcelPackage())
+        {
+            ExcelWorksheet worksheet = excelPackage.Workbook.Worksheets.Add("Sheet 1");
+
+            worksheet.Cells["A1"].Value = "StudentCode";
+            worksheet.Cells["B1"].Value = "FullName";
+            worksheet.Cells["C1"].Value = "Email";
+            worksheet.Cells["D1"].Value = "Address";
+            worksheet.Cells["E1"].Value = "AdmissionYear";
+            worksheet.Cells["F1"].Value = "TrainingSystemCode";
+            worksheet.Cells["G1"].Value = "MajorCode";
+            worksheet.Cells["H1"].Value = "DepartmentCode";
+
+            var studentList = _context.Student
+                .AsNoTracking()
+                .OrderBy(s => s.StudentCode)
+                .Select(s => new
+                {
+                    s.StudentCode,
+                    s.FullName,
+                    s.Email,
+                    Address = s.Address ?? string.Empty,
+                    s.AdmissionYear,
+                    s.TrainingSystemCode,
+                    s.MajorCode,
+                    s.DepartmentCode
+                })
+                .ToList();
+
+            if (studentList.Count > 0)
+            {
+                worksheet.Cells["A2"].LoadFromCollection(studentList);
+            }
+
+            var stream = new MemoryStream(excelPackage.GetAsByteArray());
+            return File(
+                stream,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                fileName);
+        }
+    }
+
+    private static string GetCellValue(DataTable dt, DataRow row, string columnName, int fallbackIndex)
+    {
+        if (dt.Columns.Contains(columnName))
+        {
+            return row[columnName]?.ToString()?.Trim() ?? string.Empty;
+        }
+
+        if (fallbackIndex >= 0 && fallbackIndex < dt.Columns.Count)
+        {
+            return row[fallbackIndex]?.ToString()?.Trim() ?? string.Empty;
+        }
+
+        return string.Empty;
+    }
+
+    private static string NormalizeTwoDigitCode(string rawValue, string defaultCode)
+    {
+        if (string.IsNullOrWhiteSpace(rawValue))
+        {
+            return defaultCode;
+        }
+
+        string trimmed = rawValue.Trim();
+        if (trimmed.Length == 1 && char.IsDigit(trimmed[0]))
+        {
+            return trimmed.PadLeft(2, '0');
+        }
+
+        return trimmed.Length == 2 && trimmed.All(char.IsDigit)
+            ? trimmed
+            : defaultCode;
+    }
+
+    private static string GenerateNextStudentCode(string prefix, HashSet<string> existingCodes)
+    {
+        int lastSequence = existingCodes
+            .Where(code => code.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                           code.Length > prefix.Length)
+            .Select(code => int.TryParse(code.AsSpan(prefix.Length), out var seq) ? seq : 0)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        return $"{prefix}{lastSequence + 1:0000}";
+    }
+
     private async Task PopulateDepartmentsAsync()
     {
         ViewData["DepartmentCode"] = new SelectList(
@@ -244,5 +481,4 @@ public class StudentController : Controller
             nameof(Department.DepartmentCode),
             nameof(Department.Name));
     }
-
 }

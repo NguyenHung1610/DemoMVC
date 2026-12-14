@@ -1,0 +1,12 @@
+@page
+@model LockoutModel
+@{
+    ViewData["Title"] = "Locked out";
+}
+
+<header class="py-4">
+    <div class="alert alert-warning shadow-sm">
+        <h1 class="h3 text-danger">@ViewData["Title"]</h1>
+        <p class="mb-0">Tài khoản này đang bị tạm khóa do nhập sai mật khẩu quá số lần quy định. Vui lòng thử lại sau vài phút.</p>
+    </div>
+</header>

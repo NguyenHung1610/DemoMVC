@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using DemoMVC.Data;
 using DemoMVC.Models;
+using DemoMVC.Models.Process;
 
 namespace DemoMVC.Controllers
 {
+    // Cấp độ 1: [Authorize] ở mức Controller kết hợp [AllowAnonymous] cho Index/Details
     [Authorize]
     public class ProductController : Controller
     {
@@ -18,6 +20,7 @@ namespace DemoMVC.Controllers
         }
 
         // GET: Product
+        [AllowAnonymous]
         public async Task<IActionResult> Index(
             string? search,
             int page = 1,
@@ -61,6 +64,7 @@ namespace DemoMVC.Controllers
         }
 
         // GET: Product/Details/2610050001
+        [AllowAnonymous]
         public async Task<IActionResult> Details(string id)
         {
             if (string.IsNullOrEmpty(id))
@@ -80,7 +84,8 @@ namespace DemoMVC.Controllers
             return View(product);
         }
 
-        // GET: Product/Create
+        // GET: Product/Create — Cấp độ 5: SystemPermissions (Role Claim)
+        [Authorize(Policy = SystemPermissions.ProductCreate)]
         public IActionResult Create()
         {
             // 1. Load danh sách Category ra DropDownList
@@ -122,6 +127,7 @@ namespace DemoMVC.Controllers
         // POST: Product/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = SystemPermissions.ProductCreate)]
         public async Task<IActionResult> Create(Product product)
         {
             if (ModelState.IsValid)
@@ -138,7 +144,8 @@ namespace DemoMVC.Controllers
             return View(product);
         }
 
-        // GET: Product/Edit/2610050001
+        // GET: Product/Edit/2610050001 — Cấp độ 5: SystemPermissions (Role Claim)
+        [Authorize(Policy = SystemPermissions.ProductEdit)]
         public async Task<IActionResult> Edit(string id)
         {
             if (string.IsNullOrEmpty(id))
@@ -160,6 +167,7 @@ namespace DemoMVC.Controllers
         // POST: Product/Edit/2610050001
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = SystemPermissions.ProductEdit)]
         public async Task<IActionResult> Edit(string id, Product product)
         {
             if (id != product.ProductId)
@@ -180,7 +188,8 @@ namespace DemoMVC.Controllers
             return View(product);
         }
 
-        // GET: Product/Delete/2610050001
+        // GET: Product/Delete/2610050001 — Cấp độ 2: Phân quyền theo Role
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> Delete(string id)
         {
             if (string.IsNullOrEmpty(id))
@@ -203,6 +212,7 @@ namespace DemoMVC.Controllers
         // POST: Product/Delete/2610050001
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteConfirmed(string id)
         {
             var product = await _context.Products.FindAsync(id);
@@ -218,7 +228,8 @@ namespace DemoMVC.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // GET: Product/Upload
+        // GET: Product/Upload — Cấp độ 3: Phân quyền theo User Claim (Policy "CanUploadProduct")
+        [Authorize(Policy = "CanUploadProduct")]
         public IActionResult Upload()
         {
             return View();
@@ -227,6 +238,7 @@ namespace DemoMVC.Controllers
         // POST: Product/Upload
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [Authorize(Policy = "CanUploadProduct")]
         public async Task<IActionResult> Upload(IFormFile file)
         {
             if (file != null)

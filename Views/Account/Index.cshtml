@@ -1,0 +1,93 @@
+@model IEnumerable<UserWithRoleVM>
+
+@{
+    ViewData["Title"] = "Quản lý Tài khoản & Phân quyền";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-1">Danh sách Tài khoản Người dùng</h1>
+        <p class="text-muted mb-0">
+            Trang này được bảo vệ bởi <code>PolicyAdmin</code> &amp; <code>PolicyByPhoneNumber</code> (yêu cầu tài khoản có số điện thoại hợp lệ)
+        </p>
+    </div>
+    <a asp-controller="Role" asp-action="Index" class="btn btn-outline-primary">Quản lý Role</a>
+</div>
+
+@if (TempData["SuccessMessage"] is string success)
+{
+    <div class="alert alert-success alert-dismissible fade show">
+        @success
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Họ và tên</th>
+                    <th>Email / UserName</th>
+                    <th>Số điện thoại</th>
+                    <th>Roles</th>
+                    <th>User Claims</th>
+                    <th class="text-end">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td><strong>@(string.IsNullOrWhiteSpace(item.User.FullName) ? "-" : item.User.FullName)</strong></td>
+                        <td>@item.User.Email</td>
+                        <td>
+                            @if (string.IsNullOrWhiteSpace(item.User.PhoneNumber))
+                            {
+                                <span class="text-muted small">Chưa cập nhật</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-light border text-dark">@item.User.PhoneNumber</span>
+                            }
+                        </td>
+                        <td>
+                            @if (item.Roles.Count == 0)
+                            {
+                                <span class="text-muted small">Chưa có Role</span>
+                            }
+                            else
+                            {
+                                @foreach (var role in item.Roles)
+                                {
+                                    <span class="badge text-bg-primary me-1">@role</span>
+                                }
+                            }
+                        </td>
+                        <td>
+                            @if (item.Claims.Count == 0)
+                            {
+                                <span class="text-muted small">Chưa có Claim</span>
+                            }
+                            else
+                            {
+                                @foreach (var claim in item.Claims)
+                                {
+                                    <span class="badge text-bg-info me-1">@claim</span>
+                                }
+                            }
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a asp-action="AssignRole" asp-route-userId="@item.User.Id" class="btn btn-sm btn-outline-primary">
+                                Assign Role
+                            </a>
+                            <a asp-action="AddClaim" asp-route-userId="@item.User.Id" class="btn btn-sm btn-outline-success">
+                                Manage Claims
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

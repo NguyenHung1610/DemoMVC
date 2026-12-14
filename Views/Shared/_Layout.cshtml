@@ -1,10 +1,5 @@
-@inject RolePermissionService RolePermissionService
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
-    var userRoles = User.Identity?.IsAuthenticated == true
-        ? await RolePermissionService.GetUserRoleNamesAsync(User, Context.RequestAborted)
-        : Array.Empty<string>();
-
     string ActiveClass(params string[] controllers) =>
         controllers.Any(c => string.Equals(c, currentController, StringComparison.OrdinalIgnoreCase))
             ? "fw-semibold text-primary"
@@ -28,7 +23,7 @@
             <div class="container-fluid">
                 <a class="navbar-brand fw-bold text-primary" asp-area="" asp-controller="Home" asp-action="Index">DemoMVC</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
-                        aria-controls="mainNavbar" aria-expanded="false" aria-label="Mở menu điều hướng">
+                        aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse d-lg-inline-flex justify-content-between" id="mainNavbar">
@@ -36,83 +31,20 @@
                         <li class="nav-item">
                             <a class="nav-link @ActiveClass("Home")" asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
                         </li>
-                        <li class="nav-item" asp-permission="Student.Index">
-                            <a class="nav-link @ActiveClass("Student")" asp-controller="Student" asp-action="Index">Sinh viên</a>
+                        <li class="nav-item">
+                            <a class="nav-link @ActiveClass("Student")" asp-area="" asp-controller="Student" asp-action="Index">Sinh viên</a>
                         </li>
-                        <li class="nav-item" asp-permission="Product.Index">
-                            <a class="nav-link @ActiveClass("Product")" asp-controller="Product" asp-action="Index">Sản phẩm</a>
+                        <li class="nav-item">
+                            <a class="nav-link @ActiveClass("Product")" asp-area="" asp-controller="Product" asp-action="Index">Sản phẩm</a>
                         </li>
-
-                        <li class="nav-item dropdown" asp-any-permission="Roles.Index,UserRoles.Index,RolePermissions.Index">
-                            <a class="nav-link dropdown-toggle @ActiveClass("Roles", "UserRoles", "RolePermissions")"
-                               href="#"
-                               id="adminMenuDropdown"
-                               role="button"
-                               data-bs-toggle="dropdown"
-                               aria-expanded="false">
-                                Quản trị & Phân quyền
-                            </a>
-                            <ul class="dropdown-menu shadow-sm" aria-labelledby="adminMenuDropdown">
-                                <li asp-permission="Roles.Index">
-                                    <a class="dropdown-item @(string.Equals(currentController, "Roles", StringComparison.OrdinalIgnoreCase) ? "active" : "")"
-                                       asp-controller="Roles" asp-action="Index">
-                                        Quản lý Role
-                                    </a>
-                                </li>
-                                <li asp-permission="UserRoles.Index">
-                                    <a class="dropdown-item @(string.Equals(currentController, "UserRoles", StringComparison.OrdinalIgnoreCase) ? "active" : "")"
-                                       asp-controller="UserRoles" asp-action="Index">
-                                        Gán Role cho người dùng
-                                    </a>
-                                </li>
-                                <li asp-permission="RolePermissions.Index">
-                                    <a class="dropdown-item @(string.Equals(currentController, "RolePermissions", StringComparison.OrdinalIgnoreCase) ? "active" : "")"
-                                       asp-controller="RolePermissions" asp-action="Index">
-                                        Phân quyền theo Role
-                                    </a>
-                                </li>
-                            </ul>
+                        <li class="nav-item">
+                            <a class="nav-link @ActiveClass("Role")" asp-area="" asp-controller="Role" asp-action="Index">Quản lý Role</a>
                         </li>
-
-                        <li class="nav-item" asp-permission="Roles.Index">
-                            <a class="nav-link @ActiveClass("Roles")" asp-controller="Roles" asp-action="Index">Role</a>
-                        </li>
-                        <li class="nav-item" asp-permission="UserRoles.Index">
-                            <a class="nav-link @ActiveClass("UserRoles")" asp-controller="UserRoles" asp-action="Index">Gán Role</a>
-                        </li>
-                        <li class="nav-item" asp-permission="RolePermissions.Index">
-                            <a class="nav-link @ActiveClass("RolePermissions")" asp-controller="RolePermissions" asp-action="Index">Phân quyền</a>
+                        <li class="nav-item">
+                            <a class="nav-link @ActiveClass("Account")" asp-area="" asp-controller="Account" asp-action="Index">Quản lý Tài khoản</a>
                         </li>
                     </ul>
-
-                    <ul class="navbar-nav align-items-lg-center gap-lg-2">
-                        @if (User.Identity?.IsAuthenticated == true)
-                        {
-                            <li class="nav-item d-flex align-items-center gap-1 py-1">
-                                <span class="small text-muted">@User.Identity.Name</span>
-                                @foreach (var roleName in userRoles)
-                                {
-                                    <span class="badge @(SystemRoles.IsSystemRole(roleName) ? "text-bg-danger" : "text-bg-info")">
-                                        @roleName
-                                    </span>
-                                }
-                            </li>
-                            <li class="nav-item">
-                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-outline-secondary">Đăng xuất</button>
-                                </form>
-                            </li>
-                        }
-                        else
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link text-dark" asp-controller="Account" asp-action="Login">Đăng nhập</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="btn btn-sm btn-primary" asp-controller="Account" asp-action="Register">Đăng ký</a>
-                            </li>
-                        }
-                    </ul>
+                    <partial name="_LoginPartial" />
                 </div>
             </div>
         </nav>

@@ -1,0 +1,67 @@
+@model RoleClaimVM
+
+@{
+    ViewData["Title"] = "Phân quyền hệ thống cho Role";
+    var groupedIndices = Model.Claims
+        .Select((claim, index) => new { claim, index })
+        .GroupBy(x => x.claim.Group);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-1">Phân quyền hệ thống (Role Claims): <span class="text-primary">@Model.RoleName</span></h1>
+        <p class="text-muted mb-0">Tích chọn các quyền <code>SystemPermissions</code> lưu vào bảng <code>RoleClaims</code></p>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-primary" id="btn-check-all">Chọn tất cả</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-uncheck-all">Bỏ chọn tất cả</button>
+    </div>
+</div>
+
+<form asp-action="AssignClaim" method="post">
+    <input type="hidden" asp-for="RoleId" />
+    <input type="hidden" asp-for="RoleName" />
+
+    <div class="row g-3 mb-4">
+        @foreach (var group in groupedIndices)
+        {
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-light fw-bold">Module: @group.Key</div>
+                    <div class="card-body">
+                        @foreach (var item in group)
+                        {
+                            <div class="form-check mb-2">
+                                <input type="hidden" asp-for="Claims[item.index].Type" />
+                                <input type="hidden" asp-for="Claims[item.index].Value" />
+                                <input type="hidden" asp-for="Claims[item.index].Group" />
+                                <input type="hidden" asp-for="Claims[item.index].Description" />
+                                <input class="form-check-input js-role-claim" asp-for="Claims[item.index].Selected" />
+                                <label class="form-check-label" asp-for="Claims[item.index].Selected">
+                                    <strong>@item.claim.Description</strong>
+                                    <code class="ms-1 small">(@item.claim.Value)</code>
+                                </label>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Lưu phân quyền Role</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+    </div>
+</form>
+
+@section Scripts {
+    <script>
+        document.getElementById("btn-check-all")?.addEventListener("click", () => {
+            document.querySelectorAll(".js-role-claim").forEach(cb => cb.checked = true);
+        });
+        document.getElementById("btn-uncheck-all")?.addEventListener("click", () => {
+            document.querySelectorAll(".js-role-claim").forEach(cb => cb.checked = false);
+        });
+    </script>
+}

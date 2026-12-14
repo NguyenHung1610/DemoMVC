@@ -1,0 +1,46 @@
+@model AssignRoleVM
+
+@{
+    ViewData["Title"] = "Gán Role cho người dùng";
+}
+
+<div class="row justify-content-center py-3">
+    <div class="col-md-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h1 class="h4 mb-0">Gán Role cho Tài khoản</h1>
+            </div>
+            <div class="card-body p-4">
+                <p class="mb-3">
+                    Tài khoản: <strong>@Model.FullName</strong> (<code>@Model.UserEmail</code>)
+                </p>
+
+                <form asp-action="AssignRole" method="post">
+                    <input type="hidden" asp-for="UserId" />
+                    <input type="hidden" asp-for="UserEmail" />
+                    <input type="hidden" asp-for="FullName" />
+
+                    <div class="list-group mb-4">
+                        @foreach (var role in Model.AllRoles)
+                        {
+                            var isChecked = Model.SelectedRoles.Contains(role.Name, StringComparer.OrdinalIgnoreCase);
+                            <label class="list-group-item d-flex align-items-center gap-2">
+                                <input class="form-check-input me-1"
+                                       type="checkbox"
+                                       name="SelectedRoles"
+                                       value="@role.Name"
+                                       checked="@isChecked" />
+                                <span class="fw-semibold">@role.Name</span>
+                            </label>
+                        }
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">Lưu Role</button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

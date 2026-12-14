@@ -1,0 +1,42 @@
+@using Microsoft.AspNetCore.Identity
+@using DemoMVC.Models.Entities
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+
+<ul class="navbar-nav align-items-lg-center gap-lg-2">
+@if (SignInManager.IsSignedIn(User))
+{
+    var currentUser = await UserManager.GetUserAsync(User);
+    var displayName = !string.IsNullOrWhiteSpace(currentUser?.FullName)
+        ? currentUser.FullName
+        : UserManager.GetUserName(User);
+
+    <li class="nav-item">
+        <a id="manage"
+           class="nav-link text-dark"
+           asp-area="Identity"
+           asp-page="/Account/Manage/Index"
+           title="Hồ sơ cá nhân & Số điện thoại">
+            Hello <strong>@displayName</strong>!
+        </a>
+    </li>
+    <li class="nav-item">
+        <form id="logoutForm"
+              class="form-inline d-inline"
+              asp-area="Identity"
+              asp-page="/Account/Logout"
+              asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
+            <button id="logout" type="submit" class="btn btn-sm btn-outline-secondary">Logout</button>
+        </form>
+    </li>
+}
+else
+{
+    <li class="nav-item">
+        <a class="nav-link text-dark" id="register" asp-area="Identity" asp-page="/Account/Register">Register</a>
+    </li>
+    <li class="nav-item">
+        <a class="btn btn-sm btn-primary" id="login" asp-area="Identity" asp-page="/Account/Login">Login</a>
+    </li>
+}
+</ul>

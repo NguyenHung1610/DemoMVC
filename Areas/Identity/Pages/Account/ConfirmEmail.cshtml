@@ -1,0 +1,11 @@
+@page
+@model ConfirmEmailModel
+@{
+    ViewData["Title"] = "Confirm email";
+}
+
+<div class="py-4">
+    <h1 class="h3">@ViewData["Title"]</h1>
+    <div class="alert alert-info">@Model.StatusMessage</div>
+    <a asp-page="./Login" class="btn btn-primary">Đăng nhập</a>
+</div>

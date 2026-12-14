@@ -1,5 +1,19 @@
 @model DemoMVC.Models.Student
 
+<form asp-action="Upload" enctype="multipart/form-data" method="post" class="mb-3">
+    <div class="row form-control align-items-center g-2 py-2 mx-0">
+        <label class="col-sm-4 col-form-label mb-0">Import data from Excel:</label>
+        <div class="col-sm-5">
+            <input type="file" name="file" accept=".xls,.xlsx" class="form-control form-control-sm" />
+        </div>
+        <div class="col-sm-3">
+            <input type="submit" value="Upload" class="btn btn-primary btn-sm w-100" />
+        </div>
+    </div>
+</form>
+
+<hr />
+
 <form asp-action="Create" method="post">
     <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
     <p class="text-muted">Mã sinh viên được tạo tự động theo năm nhập học, hệ đào tạo, mã ngành và số thứ tự.</p>
