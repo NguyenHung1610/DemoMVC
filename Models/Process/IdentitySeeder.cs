@@ -34,13 +34,24 @@ namespace DemoMVC.Models.Process
                 }
             }
 
-            // 2. Đồng bộ đầy đủ SystemPermissions vào bảng RoleClaims cho Role Admin
+            // 2. Đồng bộ đầy đủ SystemPermissions vào bảng RoleClaims cho Role Admin (và dọn quyền cũ không còn trong danh mục)
             var adminRole = await roleManager.FindByNameAsync(AdminRole);
             if (adminRole != null)
             {
+                var validPermissionValues = SystemPermissions.All
+                    .Select(p => p.Value)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
                 var existingRoleClaims = await roleManager.GetClaimsAsync(adminRole);
+                foreach (var staleClaim in existingRoleClaims
+                             .Where(c => c.Type == SystemPermissions.ClaimType && !validPermissionValues.Contains(c.Value))
+                             .ToList())
+                {
+                    await roleManager.RemoveClaimAsync(adminRole, staleClaim);
+                }
+
                 var existingValues = existingRoleClaims
-                    .Where(c => c.Type == SystemPermissions.ClaimType)
+                    .Where(c => c.Type == SystemPermissions.ClaimType && validPermissionValues.Contains(c.Value))
                     .Select(c => c.Value)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -152,10 +163,11 @@ namespace DemoMVC.Models.Process
                 await userManager.AddToRoleAsync(user, AdminRole);
             }
 
+            // Dọn UserClaim ProductUpload cũ nếu còn lưu từ phiên bản trước
             var userClaims = await userManager.GetClaimsAsync(user);
-            if (!userClaims.Any(c => c.Type == "Feature" && c.Value == "ProductUpload"))
+            foreach (var oldProductClaim in userClaims.Where(c => c.Type == "Feature" && c.Value == "ProductUpload").ToList())
             {
-                await userManager.AddClaimAsync(user, new Claim("Feature", "ProductUpload"));
+                await userManager.RemoveClaimAsync(user, oldProductClaim);
             }
         }
     }

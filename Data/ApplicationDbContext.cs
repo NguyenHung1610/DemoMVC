@@ -13,8 +13,6 @@ namespace DemoMVC.Data
         {
         }
 
-        public DbSet<Product> Products { get; set; } = default!;
-        public DbSet<Category> Categories { get; set; } = default!;
         public DbSet<Student> Student { get; set; } = default!;
         public DbSet<Department> Departments { get; set; } = default!;
 

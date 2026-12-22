@@ -99,14 +99,10 @@ builder.Services.AddDataProtection()
     .SetApplicationName("DemoMVC")
     .SetDefaultKeyLifetime(TimeSpan.FromDays(14));
 
-// Cấu hình Phân quyền Policy: User Claim, Role Policy, Custom Requirement & SystemPermissions (Phần 4)
+// Cấu hình Phân quyền Policy: Role Policy, Custom Requirement & SystemPermissions (Phần 4)
 builder.Services.AddAuthorization(options =>
 {
-    // Cấp độ 3: Policy kiểm tra User Claim
-    options.AddPolicy("CanUploadProduct", policy =>
-        policy.RequireClaim("Feature", "ProductUpload"));
-
-    // Cấp độ 4: Policy kiểm tra Role & Custom Requirement kiểm tra Số điện thoại hợp lệ
+    // Policy kiểm tra Role & Custom Requirement kiểm tra Số điện thoại hợp lệ
     options.AddPolicy("PolicyAdmin", policy =>
         policy.RequireRole("Admin"));
     options.AddPolicy("PolicyManagerOrAdmin", policy =>

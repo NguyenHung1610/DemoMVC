@@ -14,12 +14,6 @@ namespace DemoMVC.Models.Process
         public const string StudentImport = "Student.Import";
         public const string StudentExport = "Student.Export";
 
-        // Quyền module Sản phẩm (Product)
-        public const string ProductView = "Product.View";
-        public const string ProductCreate = "Product.Create";
-        public const string ProductEdit = "Product.Edit";
-        public const string ProductDelete = "Product.Delete";
-
         // Quyền module Quản trị Tài khoản (Account)
         public const string AccountView = "Account.View";
         public const string AssignRole = "Account.AssignRole";
@@ -40,11 +34,6 @@ namespace DemoMVC.Models.Process
             new(StudentDelete, "Sinh viên", "Xóa sinh viên"),
             new(StudentImport, "Sinh viên", "Import sinh viên từ Excel"),
             new(StudentExport, "Sinh viên", "Export sinh viên ra Excel"),
-
-            new(ProductView, "Sản phẩm", "Xem danh sách & chi tiết sản phẩm"),
-            new(ProductCreate, "Sản phẩm", "Thêm mới sản phẩm"),
-            new(ProductEdit, "Sản phẩm", "Chỉnh sửa sản phẩm"),
-            new(ProductDelete, "Sản phẩm", "Xóa sản phẩm"),
 
             new(AccountView, "Tài khoản", "Xem danh sách tài khoản"),
             new(AssignRole, "Tài khoản", "Gán/gỡ Role cho tài khoản"),
