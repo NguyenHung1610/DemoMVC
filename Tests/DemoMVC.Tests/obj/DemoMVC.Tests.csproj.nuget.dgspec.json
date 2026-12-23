@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj": {}
+    "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj": {}
   },
   "projects": {
-    "e:\\DemoMVC\\DemoMVC.csproj": {
+    "E:\\DemoMVC\\DemoMVC.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "e:\\DemoMVC\\DemoMVC.csproj",
+        "projectUniqueName": "E:\\DemoMVC\\DemoMVC.csproj",
         "projectName": "DemoMVC",
-        "projectPath": "e:\\DemoMVC\\DemoMVC.csproj",
+        "projectPath": "E:\\DemoMVC\\DemoMVC.csproj",
         "packagesPath": "C:\\Users\\eriks\\.nuget\\packages\\",
-        "outputPath": "e:\\DemoMVC\\obj\\",
+        "outputPath": "E:\\DemoMVC\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\eriks\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -536,14 +536,14 @@
         }
       }
     },
-    "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj": {
+    "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj",
+        "projectUniqueName": "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj",
         "projectName": "DemoMVC.Tests",
-        "projectPath": "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj",
+        "projectPath": "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\DemoMVC.Tests.csproj",
         "packagesPath": "C:\\Users\\eriks\\.nuget\\packages\\",
-        "outputPath": "e:\\DemoMVC\\Tests\\DemoMVC.Tests\\obj\\",
+        "outputPath": "E:\\DemoMVC\\Tests\\DemoMVC.Tests\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\eriks\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -559,8 +559,8 @@
             "framework": "net10.0",
             "targetAlias": "net10.0",
             "projectReferences": {
-              "e:\\DemoMVC\\DemoMVC.csproj": {
-                "projectPath": "e:\\DemoMVC\\DemoMVC.csproj"
+              "E:\\DemoMVC\\DemoMVC.csproj": {
+                "projectPath": "E:\\DemoMVC\\DemoMVC.csproj"
               }
             }
           }
